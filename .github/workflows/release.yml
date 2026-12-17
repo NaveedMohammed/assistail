@@ -1,0 +1,92 @@
+# C4: pushing a tag vX.Y.Z builds the release zip on a clean Windows machine and attaches it to a DRAFT release.
+# Nothing reaches users until the draft is published by hand on GitHub (installed copies only see published releases).
+#
+#   1. Bump <Version> in app/Assistail.csproj, commit, push.
+#   2. Optional: write the notes in release-notes/vX.Y.Z.md (Markdown) and commit them.
+#   3. git tag vX.Y.Z && git push origin vX.Y.Z
+#   4. On GitHub: Releases → the draft → check it → Publish release.
+name: Release build
+
+on:
+  push:
+    tags: ['v*.*.*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Existing tag to build, e.g. v2.6.0'
+        required: true
+
+permissions:
+  contents: write   # create the draft release and upload the zip
+
+concurrency:
+  group: release-${{ github.event.inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: windows-latest
+    env:
+      TAG: ${{ github.event.inputs.tag || github.ref_name }}
+      DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+      DOTNET_NOLOGO: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.tag || github.ref }}
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Tag matches the app version
+        shell: pwsh
+        run: |
+          if ($env:TAG -notmatch '^v\d+\.\d+\.\d+$') { throw "Tag '$env:TAG' isn't vX.Y.Z" }
+          $version = ([xml](Get-Content app/Assistail.csproj)).Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1
+          if ("v$version" -ne $env:TAG) { throw "Tag $env:TAG doesn't match <Version>$version</Version> in app/Assistail.csproj" }
+          "VERSION=$version" >> $env:GITHUB_ENV
+
+      - name: Build the package
+        shell: pwsh
+        run: ./build-package.ps1
+
+      - name: Check the package
+        shell: pwsh
+        run: |
+          $zip = "release/Assistail-$env:VERSION.zip"
+          if (-not (Test-Path $zip)) { throw "$zip wasn't built" }
+          $exe = (Get-Item release/Assistail/Assistail.exe).VersionInfo.ProductVersion -replace '\+.*$', ''
+          if ($exe -ne $env:VERSION) { throw "Assistail.exe says $exe, expected $env:VERSION" }
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          $names = [IO.Compression.ZipFile]::OpenRead((Resolve-Path $zip)).Entries.FullName -replace '\\', '/'
+          foreach ($need in 'Assistail/Assistail.exe', 'Assistail/install.ps1', 'Assistail/Install.cmd', 'Assistail/uninstall.ps1', 'Assistail/Assistail Guide.html') {
+            if ($names -notcontains $need) { throw "$need is missing from the zip" }
+          }
+          "Zip OK: $((Get-Item $zip).Length) bytes, $($names.Count) files"
+
+      - name: Create the draft release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $zip = "release/Assistail-$env:VERSION.zip"
+          $hash = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLowerInvariant()
+          $notes = "release-notes/$env:TAG.md"
+          $body = if (Test-Path $notes) { Get-Content $notes -Raw } else { "Release notes to come." }
+          $body += "`n`n## Install`n`n- **Already have Assistail?** It updates itself (or menu → *Check for updates*).`n" +
+                   "- **New install:** download ``Assistail-$env:VERSION.zip``, right-click → *Extract All…*, then run ``Install.cmd``. " +
+                   "It needs the .NET 8 Desktop Runtime; the installer offers it if it's missing.`n`n" +
+                   "SHA-256 of ``Assistail-$env:VERSION.zip``:`n``$hash```n`n*Unofficial community project, not affiliated with Anthropic.*`n"
+          Set-Content release/body.md $body -Encoding utf8
+          gh release view $env:TAG *> $null
+          if ($LASTEXITCODE -eq 0) {
+            # Re-run on the same tag: refresh the files, but never touch a release that's already published.
+            $draft = gh release view $env:TAG --json isDraft --jq .isDraft
+            if ($draft -ne 'true') { throw "Release $env:TAG is already published; not changing it." }
+            gh release upload $env:TAG $zip "$zip.sha256" --clobber
+            gh release edit $env:TAG --notes-file release/body.md
+          } else {
+            gh release create $env:TAG $zip "$zip.sha256" --draft --verify-tag --title "Assistail $env:VERSION" --notes-file release/body.md
+          }
+          "Draft release $env:TAG ready: SHA-256 $hash"

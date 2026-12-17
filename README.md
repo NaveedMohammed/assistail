@@ -89,6 +89,10 @@ dotnet build app -c Release          # dev build: app\bin\Release\net8.0-windows
 .\build-package.ps1                  # release zip + .sha256 -> release\Assistail-<version>.zip (needs the .NET 8 Desktop Runtime)
 ```
 
+Releases are built by GitHub Actions (`.github/workflows/release.yml`): bump `<Version>` in `app/Assistail.csproj`, optionally
+add notes in `release-notes/vX.Y.Z.md`, then push a tag `vX.Y.Z`. The workflow checks the tag against the version, builds the
+zip on a clean Windows machine and attaches it (with its `.sha256`) to a **draft** release, which is published by hand.
+
 ### The art
 
 The buddy is built procedurally in [Blender](https://www.blender.org/) 4.5 with Python scripts, so no third-party models are used.
