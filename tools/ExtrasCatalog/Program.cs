@@ -234,7 +234,7 @@ int Build(string dir, string keyPath)
         {
             ["id"] = pack.Id, ["name"] = pack.Name, ["version"] = pack.Version, ["author"] = pack.Author,
             ["description"] = pack.Description, ["icon"] = pack.Icon, ["minApp"] = pack.MinApp,
-            ["kind"] = pack.Routine != null ? "routine" : "reminders",
+            ["kind"] = pack.Feature.Length > 0 ? "feature" : pack.Routine != null ? "routine" : "reminders",
             ["file"] = "dist/" + zipName, ["size"] = zip.Length,
             ["sha256"] = Sha256(zip), ["json_sha256"] = JsonSha(json),
         });
