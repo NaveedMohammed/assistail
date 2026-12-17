@@ -74,6 +74,8 @@ namespace Assistail.Usage
             content.Children.Add(_sessions);
             content.Children.Add(_bottom);
             var scroll = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Content = content, Margin = new Thickness(0, 0, 6, 8) };
+            // The pointer stays put while the content moves under it: close the open tooltip and the bar's highlight.
+            scroll.ScrollChanged += (_, e) => { if (e.VerticalChange != 0) CloseTips(); };
 
             var grid = new Grid();
             grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
@@ -95,6 +97,24 @@ namespace Assistail.Usage
             Loaded += (_, _) => { _refresh.Start(); _ = ScanAsync(); };
             BuildLimits();
             _stats.Children.Add(Ui.Text("Reading your Claude Code sessions…", muted: true));
+        }
+
+        private static ToolTip? _openTip;
+        private static Rectangle? _hot;
+
+        /// <summary>A tooltip that <see cref="CloseTips"/> can close.</summary>
+        private static ToolTip Tip(string text)
+        {
+            var t = new ToolTip { Content = text };
+            t.Opened += (_, _) => _openTip = t;
+            return t;
+        }
+
+        private static void CloseTips()
+        {
+            if (_openTip is { IsOpen: true }) _openTip.IsOpen = false;
+            _openTip = null;
+            if (_hot != null) { _hot.Fill = Brushes.Transparent; _hot = null; }
         }
 
         private void OnStoreChanged() { BuildLimits(); if (_all.Count > 0) BuildSessions(); }
@@ -148,8 +168,11 @@ namespace Assistail.Usage
             var five = Tile("5-HOUR LIMIT");
             five.Add(Big(s.HasData ? $"{s.FivePct:0}%" : "–"));
             five.Add(Ui.Meter(s.FivePct, Ui.Color(step), 9));
-            five.Add(Ui.Text($"{BowlArt.IconOf(step)} {BowlArt.LabelOf(step)}" + (s.FiveHour is { } f ? $" · resets {Ui.Time(f.ResetsAt)} (in {Ui.Span(f.ResetsAt - DateTime.Now)})" : s.FreshWindow ? " · fresh window" : ""),
-                color: Ui.Color(step), wrap: true, size: 12.5));
+            five.Add(Ui.Text($"{BowlArt.IconOf(step)} {BowlArt.LabelOf(step)}", color: Ui.Color(step), size: 12.5));
+            if (s.FiveHour is { } f)
+                five.Add(Ui.Text(f.Pct >= 100 ? $"Back at {Ui.Time(f.ResetsAt)} · in {Ui.Span(f.ResetsAt - DateTime.Now)}"
+                                              : $"Resets {Ui.Time(f.ResetsAt)} · in {Ui.Span(f.ResetsAt - DateTime.Now)}", muted: true, size: 12.5));
+            else if (s.FreshWindow) five.Add(Ui.Text("Fresh window", muted: true, size: 12.5));
             Put(tiles, five.Panel, 0);
 
             var seven = Tile("7-DAY LIMIT");
@@ -158,7 +181,8 @@ namespace Assistail.Usage
                 var ws = UsageSnapshot.StepOf(w.Pct);
                 seven.Add(Big($"{w.Pct:0}%"));
                 seven.Add(Ui.Meter(w.Pct, Ui.Color(ws), 9));
-                seven.Add(Ui.Text($"{BowlArt.IconOf(ws)} {BowlArt.LabelOf(ws)} · resets {Ui.Day(w.ResetsAt)}", color: Ui.Color(ws), wrap: true, size: 12.5));
+                seven.Add(Ui.Text($"{BowlArt.IconOf(ws)} {BowlArt.LabelOf(ws)}", color: Ui.Color(ws), size: 12.5));
+                seven.Add(Ui.Text($"Resets {Ui.Day(w.ResetsAt)} · in {Ui.Span(w.ResetsAt - DateTime.Now)}", muted: true, size: 12.5));
             }
             else { seven.Add(Big("–")); seven.Add(Ui.Text("No numbers yet.", muted: true, size: 12.5)); }
             Put(tiles, seven.Panel, 1);
@@ -182,7 +206,8 @@ namespace Assistail.Usage
 
             string source = !s.HasData ? "No limit numbers yet: they arrive after your next Claude Code reply."
                 : s.FreshWindow ? $"Your 5-hour window reset at {Ui.Time(s.LastReset ?? DateTime.Now)}."
-                : (s.Stale ? "🕓 " : "● ") + $"Live from Claude Code · updated {Ui.Ago(s.FiveHour!.UpdatedAt)}" + (s.Stale ? " (numbers may be old)" : "");
+                : (s.Stale ? "🕓 " : "● ") + (s.FiveHour!.FromChat ? "From your chat with the buddy" : "Live from Claude Code") +
+                  $" · updated {Ui.Ago(s.FiveHour.UpdatedAt)}" + (s.Stale ? " (numbers may be old)" : "");
             var src = Ui.Text(source, muted: true, wrap: true, size: 12.5);
             src.Margin = new Thickness(2, 8, 0, 4);
             _limits.Children.Add(src);
@@ -276,7 +301,7 @@ namespace Assistail.Usage
                 double h = (H - B - 6) * v / nice;
                 double x = L + i * bw + 1.5;
                 var hit = new Rectangle { Width = bw, Height = H - B, Fill = Brushes.Transparent,
-                                          ToolTip = $"{days[i]:ddd, MMM d}: {(v > 0 ? Ui.Tokens(v) + " tokens" : "no use")}" };
+                                          ToolTip = Tip($"{days[i]:ddd, MMM d}: {(v > 0 ? Ui.Tokens(v) + " tokens" : "no use")}") };
                 Canvas.SetLeft(hit, L + i * bw); Canvas.SetTop(hit, 0);
                 if (h > 0.5)
                 {
@@ -284,8 +309,8 @@ namespace Assistail.Usage
                     Canvas.SetLeft(bar, x); Canvas.SetTop(bar, H - B - h);
                     c.Children.Add(bar);
                 }
-                hit.MouseEnter += (_, _) => hit.Fill = Ui.Brush("#14FFFFFF");
-                hit.MouseLeave += (_, _) => hit.Fill = Brushes.Transparent;
+                hit.MouseEnter += (_, _) => { if (_hot != null) _hot.Fill = Brushes.Transparent; hit.Fill = Ui.Brush("#14FFFFFF"); _hot = hit; };
+                hit.MouseLeave += (_, _) => { hit.Fill = Brushes.Transparent; if (_hot == hit) _hot = null; };
                 c.Children.Add(hit);
                 if (i % 5 == 0)
                 {
@@ -524,15 +549,23 @@ namespace Assistail.Usage
         private FrameworkElement Item(Insight i, string? hideId)
         {
             var p = new StackPanel();
-            p.Children.Add(Ui.Text(i.Title, bold: true, wrap: true, size: 13.5));
-            if (i.How != null) p.Children.Add(Ui.Text(i.How, wrap: true, size: 12.5));
-            p.Children.Add(Ui.Text(i.Why, muted: true, wrap: true, size: 12));
+            var title = Ui.Text(i.Title, bold: true, wrap: true, size: 13.5);
             if (hideId != null)
             {
-                var hide = new Button { Content = "Hide", Style = (Style)Resources["Flat"], Margin = new Thickness(0, 5, 0, 0), HorizontalAlignment = HorizontalAlignment.Left, FontSize = 12 };
-                hide.Click += (_, _) => { _settings.UsageHiddenTips.Add(hideId); _settings.Save(); BuildBottom(); };
-                p.Children.Add(hide);
+                var hide = new TextBlock { Text = "Hide", FontSize = 12, Foreground = Ui.Faint, Cursor = Cursors.Hand, Margin = new Thickness(10, 1, 0, 0),
+                                           VerticalAlignment = VerticalAlignment.Top, ToolTip = "Don't show this tip again" };
+                hide.MouseEnter += (_, _) => { hide.Foreground = Ui.Fg; hide.TextDecorations = TextDecorations.Underline; };
+                hide.MouseLeave += (_, _) => { hide.Foreground = Ui.Faint; hide.TextDecorations = null; };
+                hide.MouseLeftButtonUp += (_, _) => { _settings.UsageHiddenTips.Add(hideId); _settings.Save(); CloseTips(); BuildBottom(); };
+                var head = new DockPanel();
+                DockPanel.SetDock(hide, Dock.Right);
+                head.Children.Add(hide);
+                head.Children.Add(title);
+                p.Children.Add(head);
             }
+            else p.Children.Add(title);
+            if (i.How != null) p.Children.Add(Ui.Text(i.How, wrap: true, size: 12.5));
+            p.Children.Add(Ui.Text(i.Why, muted: true, wrap: true, size: 12));
             return new Border { Background = Ui.Panel2, CornerRadius = new CornerRadius(8), Padding = new Thickness(11, 8, 11, 8), Margin = new Thickness(0, 8, 0, 0), Child = p };
         }
 

@@ -9,7 +9,8 @@ using System.Windows.Threading;
 namespace Assistail.Usage
 {
     /// <summary>One usage limit window (the 5-hour or the 7-day limit).</summary>
-    public sealed record LimitWindow(double Pct, DateTime ResetsAt, DateTime UpdatedAt);
+    /// <param name="FromChat">The newest number came from a chat with the buddy, not from Claude Code's status line.</param>
+    public sealed record LimitWindow(double Pct, DateTime ResetsAt, DateTime UpdatedAt, bool FromChat = false);
 
     /// <summary>What the status line last said about one Claude Code session.</summary>
     public sealed record LiveSession(string Id, string? Folder, string? Model, string? Name, double? ContextPct,
@@ -133,8 +134,8 @@ namespace Assistail.Usage
         public static UsageSnapshot Read(DateTime now)
         {
             var snap = new UsageSnapshot();
-            var five = new List<(double Pct, DateTime Resets, DateTime Written)>();
-            var seven = new List<(double Pct, DateTime Resets, DateTime Written)>();
+            var five = new List<(double Pct, DateTime Resets, DateTime Written, bool Chat)>();
+            var seven = new List<(double Pct, DateTime Resets, DateTime Written, bool Chat)>();
             DateTime? expiredFive = null;
             if (!Directory.Exists(StatusLineBridge.Folder)) return snap;
             foreach (var file in Directory.GetFiles(StatusLineBridge.Folder, "*.json"))
@@ -151,7 +152,7 @@ namespace Assistail.Usage
                     if (o[key] is not JsonObject win) continue;
                     double pct = win["pct"]?.GetValue<double>() ?? 0;
                     var resets = DateTimeOffset.FromUnixTimeSeconds(win["resets_at"]?.GetValue<long>() ?? 0).LocalDateTime;
-                    if (resets > now) list.Add((Math.Clamp(pct, 0, 100), resets, written));
+                    if (resets > now) list.Add((Math.Clamp(pct, 0, 100), resets, written, Path.GetFileName(file).Equals("chat.json", StringComparison.OrdinalIgnoreCase)));
                     else if (key == "five_hour" && (expiredFive == null || resets > expiredFive)) expiredFive = resets;
                 }
                 string id = o["session_id"]?.GetValue<string>() ?? "";
@@ -176,14 +177,14 @@ namespace Assistail.Usage
             (name.StartsWith("sl-", StringComparison.OrdinalIgnoreCase) || name.Equals("chat.json", StringComparison.OrdinalIgnoreCase));
 
         /// <summary>The latest window still running; within it the highest %, and when that was last reported.</summary>
-        private static LimitWindow? Merge(List<(double Pct, DateTime Resets, DateTime Written)> list)
+        private static LimitWindow? Merge(List<(double Pct, DateTime Resets, DateTime Written, bool Chat)> list)
         {
             if (list.Count == 0) return null;
             var latest = list.Max(x => x.Resets);
             var same = list.Where(x => (latest - x.Resets).TotalSeconds < 120).ToList();   // same window (reset times can differ by seconds)
             double pct = same.Max(x => x.Pct);
-            var updated = same.Where(x => x.Pct >= pct - 0.01).Max(x => x.Written);
-            return new LimitWindow(pct, latest, updated);
+            var newest = same.Where(x => x.Pct >= pct - 0.01).MaxBy(x => x.Written);
+            return new LimitWindow(pct, latest, newest.Written, newest.Chat);
         }
 
         /// <summary>Old session files (a week without news) are deleted.</summary>
