@@ -113,64 +113,15 @@ namespace Assistail
                 proc.StandardInput.Close();
 
                 Task<string> stderrTask = proc.StandardError.ReadToEndAsync();
-                bool gotText = false;
-                bool newMessage = false;   // a later message (after a tool call) starts on a new paragraph
-                string? error = null;
-
+                var parser = new StreamParser(onText, onTool);
                 string? line;
                 while ((line = await proc.StandardOutput.ReadLineAsync()) != null)
                 {
-                    if (line.Length == 0 || line[0] != '{') continue;
-                    try
-                    {
-                        using var doc = JsonDocument.Parse(line);
-                        var root = doc.RootElement;
-                        string type = root.TryGetProperty("type", out var t) ? t.GetString() ?? "" : "";
-                        if (root.TryGetProperty("session_id", out var sid) && sid.ValueKind == JsonValueKind.String)
-                            SessionId = sid.GetString();
-
-                        switch (type)
-                        {
-                            case "stream_event":
-                                var ev = root.GetProperty("event");
-                                if (ev.TryGetProperty("type", out var et) && et.GetString() == "message_start" && gotText)
-                                    newMessage = true;
-                                if (ev.TryGetProperty("delta", out var delta) &&
-                                    delta.TryGetProperty("type", out var dt) && dt.GetString() == "text_delta")
-                                {
-                                    string chunk = delta.GetProperty("text").GetString() ?? "";
-                                    if (newMessage) { chunk = "\n\n" + chunk.TrimStart(); newMessage = false; }
-                                    onText(chunk);
-                                    gotText = true;
-                                }
-                                break;
-
-                            case "assistant":
-                                foreach (var block in root.GetProperty("message").GetProperty("content").EnumerateArray())
-                                {
-                                    string btype = block.TryGetProperty("type", out var bt) ? bt.GetString() ?? "" : "";
-                                    if (btype == "tool_use") onTool?.Invoke(DescribeTool(block));
-                                    else if (!gotText && block.TryGetProperty("text", out var txt))   // fallback if partial messages aren't streamed
-                                    { onText(txt.GetString() ?? ""); gotText = true; }
-                                }
-                                break;
-
-                            case "rate_limit_event":
-                                // B6 backup source for the usage bowl (only while the usage pack is on).
-                                if (Usage.UsageFeature.Active && root.TryGetProperty("rate_limit_info", out var rli))
-                                    Usage.UsageStore.SaveFromChat(rli);
-                                break;
-
-                            case "result":
-                                bool isError = root.TryGetProperty("is_error", out var ie) && ie.ValueKind == JsonValueKind.True;
-                                string? result = root.TryGetProperty("result", out var r) && r.ValueKind == JsonValueKind.String ? r.GetString() : null;
-                                if (isError) error = result ?? "Claude returned an error.";
-                                else if (!gotText && !string.IsNullOrEmpty(result)) { onText(result); gotText = true; }
-                                break;
-                        }
-                    }
-                    catch (Exception ex) { App.Log("Bad stream line: " + ex.Message); }
+                    parser.Feed(line);
+                    if (parser.SessionId != null) SessionId = parser.SessionId;
                 }
+                bool gotText = parser.GotText;
+                string? error = parser.Error;
 
                 await proc.WaitForExitAsync(CancellationToken.None);
                 string stderr = (await stderrTask).Trim();
@@ -180,22 +131,6 @@ namespace Assistail
                 if (error != null) App.Log("Claude error: " + error + (stderr.Length > 0 ? "\n" + stderr : ""));
                 return error;
             }
-        }
-
-        /// <summary>A short status line for a tool call: "Reading App.xaml.cs…", "Searching for “Login”…".</summary>
-        private static string DescribeTool(JsonElement block)
-        {
-            string name = block.TryGetProperty("name", out var n) ? n.GetString() ?? "" : "";
-            JsonElement input = block.TryGetProperty("input", out var i) ? i : default;
-            string? Arg(string key) =>
-                input.ValueKind == JsonValueKind.Object && input.TryGetProperty(key, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
-            return name switch
-            {
-                "Read" => "Reading " + (Path.GetFileName(Arg("file_path") ?? "") is { Length: > 0 } f ? f : "a file") + "…",
-                "Glob" => "Looking for " + (Arg("pattern") ?? "files") + "…",
-                "Grep" => "Searching for “" + (Arg("pattern") ?? "") + "”…",
-                _ => "Looking around…",
-            };
         }
 
         /// <summary>Finds claude.exe directly (faster and cleaner than going through cmd.exe).</summary>
@@ -219,6 +154,92 @@ namespace Assistail
             }
             string local = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".local", "bin", "claude.exe");
             return File.Exists(local) ? local : null;
+        }
+    }
+    /// <summary>
+    /// Reads <c>claude -p --output-format stream-json</c> lines: streamed text, tool calls (as a short status), the
+    /// session id, the final result or error, and (B6) rate-limit events. One instance per reply.
+    /// </summary>
+    internal sealed class StreamParser
+    {
+        private readonly Action<string> _onText;
+        private readonly Action<string>? _onTool;
+        private bool _newMessage;   // a later message (after a tool call) starts on a new paragraph
+
+        public StreamParser(Action<string> onText, Action<string>? onTool) { _onText = onText; _onTool = onTool; }
+
+        public bool GotText { get; private set; }
+        public string? Error { get; private set; }
+        public string? SessionId { get; private set; }
+
+        public void Feed(string line)
+        {
+            if (line.Length == 0 || line[0] != '{') return;
+            try
+            {
+                using var doc = JsonDocument.Parse(line);
+                var root = doc.RootElement;
+                string type = root.TryGetProperty("type", out var t) ? t.GetString() ?? "" : "";
+                if (root.TryGetProperty("session_id", out var sid) && sid.ValueKind == JsonValueKind.String)
+                    SessionId = sid.GetString();
+
+                switch (type)
+                {
+                    case "stream_event":
+                        var ev = root.GetProperty("event");
+                        if (ev.TryGetProperty("type", out var et) && et.GetString() == "message_start" && GotText)
+                            _newMessage = true;
+                        if (ev.TryGetProperty("delta", out var delta) &&
+                            delta.TryGetProperty("type", out var dt) && dt.GetString() == "text_delta")
+                        {
+                            string chunk = delta.GetProperty("text").GetString() ?? "";
+                            if (_newMessage) { chunk = "\n\n" + chunk.TrimStart(); _newMessage = false; }
+                            _onText(chunk);
+                            GotText = true;
+                        }
+                        break;
+
+                    case "assistant":
+                        foreach (var block in root.GetProperty("message").GetProperty("content").EnumerateArray())
+                        {
+                            string btype = block.TryGetProperty("type", out var bt) ? bt.GetString() ?? "" : "";
+                            if (btype == "tool_use") _onTool?.Invoke(DescribeTool(block));
+                            else if (!GotText && block.TryGetProperty("text", out var txt))   // fallback if partial messages aren't streamed
+                            { _onText(txt.GetString() ?? ""); GotText = true; }
+                        }
+                        break;
+
+                    case "rate_limit_event":
+                        // B6 backup source for the usage bowl (only while the usage pack is on).
+                        if (Usage.UsageFeature.Active && root.TryGetProperty("rate_limit_info", out var rli))
+                            Usage.UsageStore.SaveFromChat(rli);
+                        break;
+
+                    case "result":
+                        bool isError = root.TryGetProperty("is_error", out var ie) && ie.ValueKind == JsonValueKind.True;
+                        string? result = root.TryGetProperty("result", out var r) && r.ValueKind == JsonValueKind.String ? r.GetString() : null;
+                        if (isError) Error = result ?? "Claude returned an error.";
+                        else if (!GotText && !string.IsNullOrEmpty(result)) { _onText(result); GotText = true; }
+                        break;
+                }
+            }
+            catch (Exception ex) { App.Log("Bad stream line: " + ex.Message); }
+        }
+
+        /// <summary>A short status line for a tool call: "Reading App.xaml.cs…", "Searching for “Login”…".</summary>
+        internal static string DescribeTool(JsonElement block)
+        {
+            string name = block.TryGetProperty("name", out var n) ? n.GetString() ?? "" : "";
+            JsonElement input = block.TryGetProperty("input", out var i) ? i : default;
+            string? Arg(string key) =>
+                input.ValueKind == JsonValueKind.Object && input.TryGetProperty(key, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
+            return name switch
+            {
+                "Read" => "Reading " + (Path.GetFileName(Arg("file_path") ?? "") is { Length: > 0 } f ? f : "a file") + "…",
+                "Glob" => "Looking for " + (Arg("pattern") ?? "files") + "…",
+                "Grep" => "Searching for “" + (Arg("pattern") ?? "") + "”…",
+                _ => "Looking around…",
+            };
         }
     }
 }

@@ -47,6 +47,10 @@ jobs:
           if ("v$version" -ne $env:TAG) { throw "Tag $env:TAG doesn't match <Version>$version</Version> in app/Assistail.csproj" }
           "VERSION=$version" >> $env:GITHUB_ENV
 
+      - name: Run the tests
+        shell: pwsh
+        run: dotnet test tests/Assistail.Tests -c Release
+
       - name: Build the package
         shell: pwsh
         run: ./build-package.ps1

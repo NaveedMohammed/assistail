@@ -30,3 +30,7 @@ tools/FrameQuantizer/obj/
 # Extras catalog tool build output
 tools/ExtrasCatalog/bin/
 tools/ExtrasCatalog/obj/
+
+# Unit tests build output
+tests/*/bin/
+tests/*/obj/

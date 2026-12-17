@@ -16,8 +16,10 @@ namespace Assistail
         private LionWindow? _lion;
         private Settings _settings = new();
 
+        /// <summary>Settings, log and data. <c>ASSISTAIL_DATA_DIR</c> moves it (the tests use a temp folder).</summary>
         public static string DataDir { get; } =
-            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Assistail");
+            Environment.GetEnvironmentVariable("ASSISTAIL_DATA_DIR") is { Length: > 0 } custom ? custom
+            : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Assistail");
 
         /// <summary>
         /// If Assistail was started from inside a Claude Code session (e.g. a terminal Claude opened), it inherits that

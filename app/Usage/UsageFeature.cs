@@ -103,7 +103,9 @@ namespace Assistail.Usage
         private void OfferStatusLine()
         {
             if (_asked || _settings.UsageStatusLine == "no") return;
-            if (StatusLineBridge.State() == StatusLineBridge.LineState.Installed) { if (_settings.UsageStatusLine != "yes") { _settings.UsageStatusLine = "yes"; _settings.Save(); } return; }
+            // Installed by this copy or another one (a dev build, an older install path): every copy writes to the same
+            // data folder, so it already works. Never offer to re-point it.
+            if (StatusLineBridge.State() != StatusLineBridge.LineState.NotInstalled) { if (_settings.UsageStatusLine != "yes") { _settings.UsageStatusLine = "yes"; _settings.Save(); } return; }
             _asked = true;
             // Let the app settle first: a dialog during start-up would sit behind the buddy.
             var t = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
