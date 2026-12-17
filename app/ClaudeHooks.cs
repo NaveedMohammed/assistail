@@ -169,7 +169,7 @@ namespace Assistail
 
         // One backup + marker per settings file (CLAUDE_CONFIG_DIR can point elsewhere), so installing for one location
         // can never overwrite or delete the backup of another.
-        private static string PathKey =>
+        internal static string PathKey =>
             Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(Path.GetFullPath(SettingsPath).ToLowerInvariant())))[..12];
         private static string BackupPath => Path.Combine(App.DataDir, $"claude-settings.{PathKey}.backup.json");
         private static string MarkerPath => Path.Combine(App.DataDir, $"claude-settings.{PathKey}.hooks.json");
@@ -178,7 +178,7 @@ namespace Assistail
         /// The exe path written into the hook command. Hooks run through a shell (Git Bash on Windows, or PowerShell/cmd),
         /// so use forward slashes and the 8.3 short form when the path has spaces: then it needs no quoting in any shell.
         /// </summary>
-        private static string ExeForShell
+        internal static string ExeForShell
         {
             get
             {
@@ -221,11 +221,11 @@ namespace Assistail
             catch (Exception ex) { App.Log("Hook state check failed: " + ex.Message); return HookState.NotInstalled; }
         }
 
-        private static JsonNode? Parse(string text) =>
+        internal static JsonNode? Parse(string text) =>
             text.Trim().Length == 0 ? new JsonObject()
             : JsonNode.Parse(text, documentOptions: new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true });
 
-        private static readonly JsonSerializerOptions Indented = new()
+        internal static readonly JsonSerializerOptions Indented = new()
         {
             WriteIndented = true,
             Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
@@ -323,7 +323,7 @@ namespace Assistail
         /// Writes a file so it's never left half-written: write a temp file next to it, then swap it in (Claude Code may be
         /// reading settings.json at any moment, and a crash mid-write must not corrupt it).
         /// </summary>
-        private static void WriteSafely(string path, byte[] bytes)
+        internal static void WriteSafely(string path, byte[] bytes)
         {
             string tmp = path + ".assistail-tmp";
             File.WriteAllBytes(tmp, bytes);

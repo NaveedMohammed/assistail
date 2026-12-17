@@ -20,6 +20,12 @@ namespace Assistail.Extras
         public const long MaxFileBytes = 64 * 1024;
 
         public string Id = "", Name = "", Version = "", Author = "", Description = "", MinApp = "", Icon = "";
+        /// <summary>
+        /// B6: a built-in feature this pack switches on ("usage"). The feature's code ships in the app, off by default; the
+        /// pack only carries its name and settings. Unknown features need a newer Assistail.
+        /// </summary>
+        public string Feature = "";
+        public static readonly string[] Features = { "usage" };
         public List<string> Topics = new();
         public List<PackSetting> Settings = new();
         public List<Reminder> Reminders = new();
@@ -68,7 +74,7 @@ namespace Assistail.Extras
             if (format < 1) throw new PackException("\"format\" is missing.");
             if (format > SupportedFormat) throw new PackException($"Made for a newer Assistail (pack format {format}).", needsNewer: true);
 
-            Known(root, "pack", "format", "id", "name", "version", "author", "description", "minApp", "icon", "topics", "settings", "reminders", "routine");
+            Known(root, "pack", "format", "id", "name", "version", "author", "description", "minApp", "icon", "topics", "settings", "reminders", "routine", "feature");
             p.Id = Str(root, "id", required: true);
             if (!Regex.IsMatch(p.Id, "^[a-z0-9][a-z0-9-]{1,39}$")) throw new PackException("\"id\" must be 2–40 lowercase letters, digits or dashes.");
             p.Name = Text(root, "name", 60, required: true);
@@ -84,6 +90,9 @@ namespace Assistail.Extras
                 if (min > (AppVersionOverride ?? UpdateService.Current)) throw new PackException($"Needs Assistail {p.MinApp} or newer.", needsNewer: true);
             }
             if (root.TryGetProperty("topics", out var topics)) p.Topics = Strings(topics, "topics", 20);
+            p.Feature = Str(root, "feature");
+            if (p.Feature.Length > 0 && Array.IndexOf(Features, p.Feature) < 0)
+                throw new PackException($"Unknown feature \"{p.Feature}\". It may need a newer Assistail.", needsNewer: true);
 
             if (root.TryGetProperty("settings", out var settings))
             {
@@ -96,7 +105,7 @@ namespace Assistail.Extras
                 foreach (var r in reminders.EnumerateArray()) p.Reminders.Add(Reminder.Parse(r, p, p.Reminders.Count));
             }
             if (root.TryGetProperty("routine", out var routine)) p.Routine = Routine.Parse(routine, p);
-            if (p.Reminders.Count == 0 && p.Routine == null) throw new PackException("The pack has no reminders and no routine.");
+            if (p.Reminders.Count == 0 && p.Routine == null && p.Feature.Length == 0) throw new PackException("The pack has no reminders, routine or feature.");
         }
 
         // ------------------------------------------------------------------ JSON helpers (shared by the parts)

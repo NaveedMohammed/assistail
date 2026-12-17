@@ -38,6 +38,9 @@ namespace Assistail
         public Action CheckForUpdates = () => { };
         /// <summary>B5: fills the Extras submenu each time the menu opens.</summary>
         public Action<ToolStripMenuItem> FillExtrasMenu = _ => { };
+        /// <summary>B6: the usage pack is on (shows "Claude usage…").</summary>
+        public Func<bool> UsageOn = () => false;
+        public Action OpenUsage = () => { };
         public Action Quit = () => { };
     }
 
@@ -124,6 +127,7 @@ namespace Assistail
             alertsMenu.DropDownItems.AddRange(new ToolStripItem[] { alertsOnItem, new ToolStripSeparator(), hooksItem, removeHooksItem });
             hooksItem.Click += (_, _) => a.InstallHooks();
 
+            var usageItem = new ToolStripMenuItem("Claude usage…", null, (_, _) => a.OpenUsage());
             var extrasMenu = new ToolStripMenuItem("Extras");
             extrasMenu.DropDownItems.Add(new ToolStripMenuItem("(loading)"));   // filled when the menu opens
 
@@ -134,7 +138,7 @@ namespace Assistail
             _menu.Items.AddRange(new ToolStripItem[]
             {
                 chatItem, openItem, browseItem, clipItem, snipItem, new ToolStripSeparator(),
-                tricksMenu, sayItem, extrasMenu, new ToolStripSeparator(),
+                tricksMenu, sayItem, usageItem, extrasMenu, new ToolStripSeparator(),
                 awayItem, renameItem, sizeMenu, buddyMenu, quirksMenu, new ToolStripSeparator(),
                 modelMenu, alertsMenu, startupItem, new ToolStripMenuItem("Settings…", null, (_, _) => a.OpenSettings()), new ToolStripSeparator(),
                 updateItem, checkItem,
@@ -173,6 +177,7 @@ namespace Assistail
                 snipItem.ShortcutKeyDisplayString = a.SnipHotkeyText();
                 var hooks = ClaudeHooks.State();
                 alertsOnItem.Checked = _settings.ClaudeAlerts;
+                usageItem.Visible = a.UsageOn();
                 alertsOnItem.Enabled = hooks != ClaudeHooks.HookState.NotInstalled;
                 hooksItem.Text = hooks switch
                 {

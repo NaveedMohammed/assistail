@@ -255,6 +255,20 @@ namespace Assistail
             }
         }
 
+        // ================================================================== B6: where his food bowl goes
+
+        /// <summary>His saved spot and size, for the usage bowl (which stands beside the spot, not where he wanders).</summary>
+        public readonly record struct BowlSpot(bool Visible, double CenterPx, int GroundY, int Px, double ShadowW, double Scale,
+                                               int GroundLeft, int GroundRight, IntPtr Hwnd);
+
+        public BowlSpot Spot => new(
+            _mode is not (Mode.Away or Mode.Leaving or Mode.Arriving) && !_hiddenForFullscreen && _surface.Visible && _px > 0,
+            TargetCenterPx(), _ground.Y + (int)Math.Round(4 * _ground.Scale), _px, _player["idle"].ShadowW, _ground.Scale,
+            _ground.Left, _ground.Right, _surface.Hwnd);
+
+        /// <summary>His spot, size or visibility may have changed (raised on changes and every ~2 s while he's out).</summary>
+        public event Action? SpotChanged;
+
         public System.Drawing.Rectangle MonitorWorkAreaPx =>
             new(_ground.WorkArea.Left, _ground.WorkArea.Top, _ground.WorkArea.Width, _ground.WorkArea.Height);
 
@@ -402,6 +416,7 @@ namespace Assistail
             _awayFromSpot = _homing = false;
             _visitTag = null;
             _mode = Mode.Leaving;
+            SpotChanged?.Invoke();
             int dir = _centerPx > (_ground.Left + _ground.Right) / 2.0 ? +1 : -1;
             StandFacing(dir, () => BeginWalk(_centerPx + dir * WalkSpeedPx * WalkSeconds));
             _settings.LionVisible = false;
@@ -1212,6 +1227,7 @@ namespace Assistail
         {
             _settings.LionX = (_centerPx - _ground.Left) / Math.Max(1, _ground.Right - _ground.Left);
             _settings.Save();
+            SpotChanged?.Invoke();
         }
 
         private void OnDisplayChanged(object? sender, EventArgs e) =>
@@ -1231,14 +1247,16 @@ namespace Assistail
             _surface.EnsureSize(_px, _px);
             if (_mode == Mode.Sitting) _centerPx = TargetCenterPx();
             Render(force: true);
+            SpotChanged?.Invoke();
         }
 
         private void Housekeeping()
         {
+            SpotChanged?.Invoke();
             if (_mode != Mode.Sitting || _dragging) return;
             bool fullscreen = TaskbarInfo.IsFullscreenAppActive();
-            if (fullscreen && !_hiddenForFullscreen) { _hiddenForFullscreen = true; _surface.Hide(); _bubble?.Dismiss(); return; }
-            if (!fullscreen && _hiddenForFullscreen) { _hiddenForFullscreen = false; _surface.Show(); }
+            if (fullscreen && !_hiddenForFullscreen) { _hiddenForFullscreen = true; _surface.Hide(); _bubble?.Dismiss(); SpotChanged?.Invoke(); return; }
+            if (!fullscreen && _hiddenForFullscreen) { _hiddenForFullscreen = false; _surface.Show(); SpotChanged?.Invoke(); }
             Layout();
             _surface.KeepOnTop();   // the taskbar can come in front when clicked
             if (_clothOff) _clothWin?.KeepOnTop();   // the cloth stays above him, so clicks near his paw reach it

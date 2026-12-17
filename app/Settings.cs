@@ -79,6 +79,15 @@ namespace Assistail
         /// <summary>Whether he occasionally says things on his own in a speech bubble.</summary>
         public bool SelfTalk { get; set; } = true;
 
+        /// <summary>B6: whether the user let Assistail add its status line to Claude Code ("" = not asked yet, "yes", "no").</summary>
+        public string UsageStatusLine { get; set; } = "";
+        /// <summary>B6: the usage alerts already shown, "five:&lt;reset unix&gt;:&lt;level&gt;;seven:…", so each shows once per window.</summary>
+        public string UsageAlerted { get; set; } = "";
+        /// <summary>B6: where the Usage window was left (physical px "x,y,w,h"), empty = beside the buddy.</summary>
+        public string UsageWindowBounds { get; set; } = "";
+        /// <summary>B6: tips the user hid in the Usage window.</summary>
+        public System.Collections.Generic.List<string> UsageHiddenTips { get; set; } = new();
+
         /// <summary>B5: per-pack state (enabled, setting values), keyed by pack id.</summary>
         public System.Collections.Generic.Dictionary<string, ExtraState> Extras { get; set; } = new();
 

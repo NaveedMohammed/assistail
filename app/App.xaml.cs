@@ -137,6 +137,8 @@ namespace Assistail
                 Tricks = () => _lion.TrickList,
                 FillBuddyMenu = FillBuddyMenu,
                 SaySomething = AskWhatToSay,
+                UsageOn = () => _usage?.IsOn ?? false,
+                OpenUsage = () => _usage?.Open(),
                 FillExtrasMenu = menu => { if (_extras != null) Extras.ExtrasMenu.Fill(menu, _extras, OpenExtras, () => InstallPackFromFile(null), () => _store.Updates(_extras.Packs).Count); },
                 Quit = Quit,
             });
@@ -145,6 +147,7 @@ namespace Assistail
             _alerts = new AlertCenter(_settings, _lion, _tray, _tracker);
             _extras = new Extras.ExtrasEngine(_settings, _lion, _tray, () => _chat?.IsVisible ?? false);
             _alerts.TaskFinished += () => _settings.AddToCounter("claude-tasks");
+            _usage = new Usage.UsageFeature(_settings, _lion, _extras, _tray);
             System.Threading.Tasks.Task.Run(Attachments.CleanupOld);
             StartUpdateChecks();
             OfferAlertsOnce();
@@ -181,6 +184,7 @@ namespace Assistail
                     else if (trick.StartsWith("store-install:")) _ = TestStoreInstallAsync(trick[14..]);
                     else if (trick.StartsWith("store-buddy:")) _ = TestBuddyInstallAsync(trick[12..]);
                     else if (trick.StartsWith("buddy:")) SwitchBuddy(Buddy.Find(trick[6..]));
+                    else if (trick.StartsWith("usage")) _usage?.Test(trick);
                     else if (trick == "leave") _lion.Leave();
                     else if (trick == "return") _lion.Return();
                     else if (trick == "wait") { }                      // a 3 s pause in the test sequence
@@ -439,6 +443,7 @@ namespace Assistail
                 case "update": _lion.DismissBubble(); OfferUpdateInstall(); return true;
                 case "alerts-intro": _lion.DismissBubble(); InstallHooks(null); return true;
                 case "extras-update": _lion.DismissBubble(); OpenExtras("updates"); return true;
+                case Usage.UsageFeature.Tag: _lion.DismissBubble(); _usage?.Open(); return true;
             }
             return false;
         }
@@ -446,6 +451,7 @@ namespace Assistail
         // ================================================================== B5: extras
 
         private Extras.ExtrasEngine? _extras;
+        private Usage.UsageFeature? _usage;
         private Extras.ExtrasWindow? _extrasWindow;
         private readonly Extras.ExtrasStore _store = new();
 
@@ -701,6 +707,7 @@ namespace Assistail
         private void Quit()
         {
             _alerts?.Dispose();
+            _usage?.Dispose();
             _extras?.Dispose();
             _snipCts?.Cancel();
             _settingsWindow?.Close();

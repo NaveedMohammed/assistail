@@ -155,6 +155,12 @@ namespace Assistail
                                 }
                                 break;
 
+                            case "rate_limit_event":
+                                // B6 backup source for the usage bowl (only while the usage pack is on).
+                                if (Usage.UsageFeature.Active && root.TryGetProperty("rate_limit_info", out var rli))
+                                    Usage.UsageStore.SaveFromChat(rli);
+                                break;
+
                             case "result":
                                 bool isError = root.TryGetProperty("is_error", out var ie) && ie.ValueKind == JsonValueKind.True;
                                 string? result = root.TryGetProperty("result", out var r) && r.ValueKind == JsonValueKind.String ? r.GetString() : null;

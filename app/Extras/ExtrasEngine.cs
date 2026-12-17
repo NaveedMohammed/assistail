@@ -376,8 +376,27 @@ namespace Assistail.Extras
             return true;
         }
 
+        /// <summary>B6: a click on a message that isn't a pack reminder (e.g. a usage alert shown with the paw).</summary>
+        public event Action<string>? OtherTagClicked;
+
+        /// <summary>
+        /// B6: shows a message for a feature pack at <paramref name="level"/> (the user's attention choice for the pack wins),
+        /// with the same bubble / paw / tray fallbacks as reminders. True if it's on screen with <paramref name="tag"/>.
+        /// </summary>
+        public bool ShowMessage(Pack p, string text, int level, string? trick, string tag, double seconds = 20, string? hint = null)
+        {
+            var say = new PackAction { Kind = "say", Lines = { text }, Attention = level, Seconds = seconds };
+            var actions = new List<PackAction>();
+            if (trick != null) actions.Add(new PackAction { Kind = "trick", Value = trick });
+            actions.Add(say);
+            int lvl = Level(p, say, level);
+            App.Log($"Extras: {p.Id} message (attention {lvl})");
+            return Run(p, actions, tag, hint, seconds, attention: lvl);
+        }
+
         private void HandleTag(string tag)
         {
+            if (!tag.StartsWith(TagPrefix)) { OtherTagClicked?.Invoke(tag); return; }
             var (pack, what) = ParseTag(tag);
             if (pack == null) return;
             App.Log($"Extras: clicked {tag}");
