@@ -1,0 +1,84 @@
+<Window x:Class="Assistail.ShowcaseWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Assistail showcase" Width="424" SizeToContent="Height"
+        WindowStyle="None" AllowsTransparency="True" Background="Transparent"
+        ResizeMode="NoResize" ShowInTaskbar="True" Topmost="True" ShowActivated="True"
+        Icon="pack://application:,,,/assistail.ico" FontFamily="Segoe UI" FontSize="14">
+    <Window.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="Theme.xaml"/>
+            </ResourceDictionary.MergedDictionaries>
+            <!-- A board tile: emoji over a short label; Tag="on" while it's the one playing -->
+            <Style x:Key="Tile" TargetType="Button">
+                <Setter Property="Foreground" Value="#EDEBE6"/>
+                <Setter Property="Cursor" Value="Hand"/>
+                <Setter Property="Width" Value="111"/>
+                <Setter Property="MinHeight" Value="68"/>
+                <Setter Property="Margin" Value="0,0,7,7"/>
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="Button">
+                            <Border x:Name="Bd" Background="#33322F" BorderBrush="#3F3E3A" BorderThickness="1.5" CornerRadius="9" Padding="5,4">
+                                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            </Border>
+                            <ControlTemplate.Triggers>
+                                <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="BorderBrush" Value="#77736C"/></Trigger>
+                                <Trigger Property="Tag" Value="on">
+                                    <Setter TargetName="Bd" Property="BorderBrush" Value="#D97757"/>
+                                    <Setter TargetName="Bd" Property="Background" Value="#4A3A33"/>
+                                </Trigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+        </ResourceDictionary>
+    </Window.Resources>
+
+    <Border Margin="12" CornerRadius="14" Background="#262624" BorderBrush="#3D3C38" BorderThickness="1">
+        <Border.Effect>
+            <DropShadowEffect BlurRadius="18" ShadowDepth="3" Opacity="0.45"/>
+        </Border.Effect>
+        <StackPanel Margin="18,14,14,14">
+            <!-- Title (drag to move) -->
+            <DockPanel x:Name="TitleBar" Background="Transparent" Margin="0,0,0,10">
+                <Button DockPanel.Dock="Right" Content="✕" Style="{StaticResource Flat}" Click="Close_Click" ToolTip="Close (Esc)" Padding="0"/>
+                <TextBlock Text="✨" FontSize="17" VerticalAlignment="Center"/>
+                <TextBlock Text="Showcase" Foreground="{StaticResource Fg}" FontWeight="SemiBold" FontSize="17" Margin="7,0,0,0" VerticalAlignment="Center"/>
+            </DockPanel>
+
+            <!-- ============ the board -->
+            <StackPanel x:Name="BoardPanel">
+                <DockPanel LastChildFill="False">
+                    <Button x:Name="TourButton" Content="▶  Play the tour" Style="{StaticResource Primary}" Click="Tour_Click"/>
+                    <TextBlock x:Name="TourLength" Style="{StaticResource Hint}" Margin="10,0,0,0" VerticalAlignment="Center"/>
+                </DockPanel>
+                <WrapPanel x:Name="TabsPanel" Margin="0,14,0,10"/>
+                <WrapPanel x:Name="TilesPanel" Margin="0,0,-7,0"/>
+                <Border Background="#2E2D2B" CornerRadius="8" Padding="11,8" Margin="0,4,6,0" MinHeight="54">
+                    <TextBlock x:Name="CaptionText" Foreground="{StaticResource Muted}" FontSize="13" TextWrapping="Wrap"
+                               Text="Click anything to see it. Nothing here is real: no messages are sent and nothing is saved."/>
+                </Border>
+            </StackPanel>
+
+            <!-- ============ the tour -->
+            <StackPanel x:Name="TourPanel" Visibility="Collapsed">
+                <TextBlock x:Name="StepText" Foreground="{StaticResource Faint}" FontSize="12"/>
+                <Border Height="4" CornerRadius="2" Background="#33322F" Margin="0,6,6,10">
+                    <Border x:Name="ProgressFill" HorizontalAlignment="Left" CornerRadius="2" Background="{StaticResource Accent}" Width="0"/>
+                </Border>
+                <TextBlock x:Name="TourTitle" Foreground="{StaticResource Fg}" FontWeight="SemiBold" FontSize="16"/>
+                <TextBlock x:Name="TourCaption" Foreground="{StaticResource Muted}" FontSize="13.5" TextWrapping="Wrap" Margin="0,4,6,0" MinHeight="58"/>
+                <DockPanel LastChildFill="False" Margin="0,12,6,0">
+                    <Button DockPanel.Dock="Left" x:Name="BackButton" Content="◀ Back" Style="{StaticResource Flat}" Click="Back_Click"/>
+                    <Button DockPanel.Dock="Left" x:Name="PauseButton" Content="⏸ Pause" Style="{StaticResource Flat}" Margin="6,0,0,0" Click="Pause_Click"/>
+                    <Button DockPanel.Dock="Right" x:Name="NextButton" Content="Next ▶" Style="{StaticResource Primary}" Click="Next_Click"/>
+                    <Button DockPanel.Dock="Right" Content="Stop tour" Style="{StaticResource Flat}" Margin="0,0,6,0" Click="StopTour_Click"/>
+                </DockPanel>
+                <TextBlock Style="{StaticResource Hint}" Margin="0,10,0,0" Text="← → to step · Space to pause · Esc to close"/>
+            </StackPanel>
+        </StackPanel>
+    </Border>
+</Window>

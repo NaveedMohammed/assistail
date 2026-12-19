@@ -44,6 +44,10 @@ namespace Assistail
         // Three modifiers on purpose: Ctrl+Alt+V / Ctrl+Alt+S already mean something in Office and JetBrains IDEs.
         public static readonly string[] ClipboardHotkeyDefaults = { "Ctrl+Shift+Alt+V", "Win+Alt+V" };
         public static readonly string[] SnipHotkeyDefaults = { "Ctrl+Shift+Alt+S", "Win+Alt+S" };
+        public static readonly string[] ShowcaseHotkeyDefaults = { "Ctrl+Shift+Alt+D", "Ctrl+Shift+Alt+F" };
+
+        /// <summary>C10: "Showcase" shortcut (opens or closes it): "" = default, "None" = off.</summary>
+        public string ShowcaseHotkey { get; set; } = "";
 
         /// <summary>Show Claude Code activity alerts (needs the hooks, installed from the menu or Settings).</summary>
         public bool ClaudeAlerts { get; set; } = true;

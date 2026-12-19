@@ -87,6 +87,8 @@ namespace Assistail
 
         /// <summary>B5: a focus timer is running: no random quirks or self-talk.</summary>
         public bool FocusMode { get; set; }
+        /// <summary>C10: the showcase is open; no random quirks or self-talk get in the way of the demos.</summary>
+        public bool Presenting { get; set; }
         /// <summary>B5: what he does instead of sitting idle (e.g. "sleep" during a break), or null.</summary>
         public string? RestPose { get; set; }
         /// <summary>B5: self-talk topics an enabled pack already covers ("water", "stretch", "break"): those lines are skipped.</summary>
@@ -407,6 +409,14 @@ namespace Assistail
 
         public void DismissBubble() => _bubble?.Dismiss();
 
+        /// <summary>C10: after the showcase: the cloth goes back on, a running walk/chase/butterfly stops, the bubble goes.</summary>
+        public void SettleDown()
+        {
+            EndClothGame();
+            if (_mode is Mode.Strolling or Mode.Chasing or Mode.Playing && !_dragging) InterruptTrick();
+            _bubble?.Dismiss();
+        }
+
         public void Leave()
         {
             EndClothGame();
@@ -630,7 +640,7 @@ namespace Assistail
             if (_awayFromSpot) return;
             if (RestPose != null && _bubble is not { IsVisible: true } && _player.Has(RestPose)) { Play(RestPose); return; }
             if (DateTime.Now - LastActivity > SleepAfter) { Play("sleep"); return; }
-            if (FocusMode || ChatOpen || _settings.QuirkFrequency == "Off" || DateTime.Now < _nextQuirk) return;
+            if (FocusMode || Presenting || ChatOpen || _settings.QuirkFrequency == "Off" || DateTime.Now < _nextQuirk) return;
             ScheduleNextQuirk();
             DoRandomQuirk();
         }

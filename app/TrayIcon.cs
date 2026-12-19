@@ -29,6 +29,9 @@ namespace Assistail
         public Func<string> TrickHotkeyText = () => "";
         public Func<string> ClipboardHotkeyText = () => "";
         public Func<string> SnipHotkeyText = () => "";
+        public Func<string> ShowcaseHotkeyText = () => "";
+        /// <summary>C10: opens the showcase.</summary>
+        public Action OpenShowcase = () => { };
         public Action AskClipboard = () => { };
         public Action AskSnip = () => { };
         public Action InstallHooks = () => { };
@@ -128,6 +131,8 @@ namespace Assistail
             hooksItem.Click += (_, _) => a.InstallHooks();
 
             var usageItem = new ToolStripMenuItem("Claude usage…", null, (_, _) => a.OpenUsage());
+            var showcaseItem = new ToolStripMenuItem("✨ Showcase…", null, (_, _) => a.OpenShowcase())
+            { ToolTipText = "Show someone everything Assistail can do. Nothing is saved or sent." };
             var extrasMenu = new ToolStripMenuItem("Extras");
             extrasMenu.DropDownItems.Add(new ToolStripMenuItem("(loading)"));   // filled when the menu opens
 
@@ -138,7 +143,7 @@ namespace Assistail
             _menu.Items.AddRange(new ToolStripItem[]
             {
                 chatItem, openItem, browseItem, clipItem, snipItem, new ToolStripSeparator(),
-                tricksMenu, sayItem, usageItem, extrasMenu, new ToolStripSeparator(),
+                tricksMenu, sayItem, usageItem, extrasMenu, showcaseItem, new ToolStripSeparator(),
                 awayItem, renameItem, sizeMenu, buddyMenu, quirksMenu, new ToolStripSeparator(),
                 modelMenu, alertsMenu, startupItem, new ToolStripMenuItem("Settings…", null, (_, _) => a.OpenSettings()), new ToolStripSeparator(),
                 updateItem, checkItem,
@@ -175,6 +180,7 @@ namespace Assistail
                 startupItem.Checked = IsStartupEnabled();
                 clipItem.ShortcutKeyDisplayString = a.ClipboardHotkeyText();
                 snipItem.ShortcutKeyDisplayString = a.SnipHotkeyText();
+                showcaseItem.ShortcutKeyDisplayString = a.ShowcaseHotkeyText();
                 var hooks = ClaudeHooks.State();
                 alertsOnItem.Checked = _settings.ClaudeAlerts;
                 usageItem.Visible = a.UsageOn();

@@ -90,6 +90,7 @@ namespace Assistail
                     case HotkeyService.TrickId: NextTrick(); break;
                     case HotkeyService.ClipboardId: AskAboutClipboard(); break;
                     case HotkeyService.SnipId: AskAboutSnip(); break;
+                    case HotkeyService.ShowcaseId: ToggleShowcase(); break;
                 }
             };
             foreach (var (id, _) in HotkeyIds)
@@ -116,6 +117,8 @@ namespace Assistail
                 TrickHotkeyText = () => _hotkey.TextOf(HotkeyService.TrickId),
                 ClipboardHotkeyText = () => _hotkey.TextOf(HotkeyService.ClipboardId),
                 SnipHotkeyText = () => _hotkey.TextOf(HotkeyService.SnipId),
+                ShowcaseHotkeyText = () => _hotkey.TextOf(HotkeyService.ShowcaseId),
+                OpenShowcase = OpenShowcase,
                 AskClipboard = AskAboutClipboard,
                 AskSnip = AskAboutSnip,
                 InstallHooks = () => InstallHooks(null),
@@ -150,6 +153,14 @@ namespace Assistail
             _extras = new Extras.ExtrasEngine(_settings, _lion, _tray, () => _chat?.IsVisible ?? false);
             _alerts.TaskFinished += () => _settings.AddToCounter("claude-tasks");
             _usage = new Usage.UsageFeature(_settings, _lion, _extras, _tray);
+            _showcase = new Showcase(_settings, _lion, _extras, _usage, new ShowcaseHost
+            {
+                ShowChat = () => ShowChat(_tracker?.LastExplorerFolder()),
+                Chat = () => _chat,
+                SwitchBuddy = SwitchBuddy,
+                OpenExtras = tab => OpenExtras(tab),
+                HotkeyText = id => _hotkey?.TextOf(id) ?? "",
+            });
             System.Threading.Tasks.Task.Run(Attachments.CleanupOld);
             StartUpdateChecks();
             OfferAlertsOnce();
@@ -192,6 +203,10 @@ namespace Assistail
                     else if (trick == "wait") { }                      // a 3 s pause in the test sequence
                     else if (trick.StartsWith("chat:")) { ShowChat(_tracker?.LastExplorerFolder()); _chat?.SubmitForTest(trick[5..]); }
                     else if (trick.StartsWith("say:")) _lion.Say(trick[4..]);
+                    else if (trick == "showcase") OpenShowcase();
+                    else if (trick == "showcase-end") _showcaseWindow?.Close();
+                    else if (trick == "showcase-tour") { OpenShowcase(); _showcaseWindow?.StartTour(); }
+                    else if (trick.StartsWith("showcase:")) PlayShowcase(trick[9..]);
                     else _lion.DoTrick(trick);
                 };
                 tt.Start();
@@ -283,6 +298,7 @@ namespace Assistail
         {
             (HotkeyService.ChatId, "chat"), (HotkeyService.TrickId, "trick"),
             (HotkeyService.ClipboardId, "clipboard"), (HotkeyService.SnipId, "snip"),
+            (HotkeyService.ShowcaseId, "showcase"),
         };
 
         private string HotkeySetting(int id) => id switch
@@ -290,6 +306,7 @@ namespace Assistail
             HotkeyService.ChatId => _settings.ChatHotkey,
             HotkeyService.TrickId => _settings.TrickHotkey,
             HotkeyService.ClipboardId => _settings.ClipboardHotkey,
+            HotkeyService.ShowcaseId => _settings.ShowcaseHotkey,
             _ => _settings.SnipHotkey,
         };
 
@@ -300,6 +317,7 @@ namespace Assistail
                 case HotkeyService.ChatId: _settings.ChatHotkey = value; break;
                 case HotkeyService.TrickId: _settings.TrickHotkey = value; break;
                 case HotkeyService.ClipboardId: _settings.ClipboardHotkey = value; break;
+                case HotkeyService.ShowcaseId: _settings.ShowcaseHotkey = value; break;
                 default: _settings.SnipHotkey = value; break;
             }
         }
@@ -309,6 +327,7 @@ namespace Assistail
             HotkeyService.ChatId => Settings.ChatHotkeyDefaults,
             HotkeyService.TrickId => Settings.TrickHotkeyDefaults,
             HotkeyService.ClipboardId => Settings.ClipboardHotkeyDefaults,
+            HotkeyService.ShowcaseId => Settings.ShowcaseHotkeyDefaults,
             _ => Settings.SnipHotkeyDefaults,
         };
 
@@ -361,6 +380,7 @@ namespace Assistail
                     string status = await CheckForUpdatesAsync(manual: true);
                     return status;
                 },
+                OpenShowcase = OpenShowcase,
             });
             _settingsWindow.Closed += (_, _) => _settingsWindow = null;
             _settingsWindow.Show();
@@ -446,8 +466,40 @@ namespace Assistail
                 case "alerts-intro": _lion.DismissBubble(); InstallHooks(null); return true;
                 case "extras-update": _lion.DismissBubble(); OpenExtras("updates"); return true;
                 case Usage.UsageFeature.Tag: _lion.DismissBubble(); _usage?.Open(); return true;
+                case Showcase.Tag: _lion.DismissBubble(); return true;     // a demo message: a click just closes it
             }
             return false;
+        }
+
+        // ================================================================== C10: showcase
+
+        private Showcase? _showcase;
+        private ShowcaseWindow? _showcaseWindow;
+
+        private void OpenShowcase()
+        {
+            if (_showcase == null || _lion == null) return;
+            if (_showcaseWindow != null) { _showcaseWindow.Activate(); return; }
+            _showcase.Begin();
+            _showcaseWindow = new ShowcaseWindow(_showcase);
+            _showcaseWindow.Closed += (_, _) => _showcaseWindow = null;
+            _showcaseWindow.ShowBeside(_lion.BodyBoundsPx, _lion.MonitorWorkAreaPx);
+        }
+
+        /// <summary>The showcase shortcut opens it, or closes it when it's open.</summary>
+        private void ToggleShowcase()
+        {
+            if (_showcaseWindow != null) _showcaseWindow.Close();
+            else OpenShowcase();
+        }
+
+        /// <summary>Testing aid (ASSISTAIL_TRICK=showcase:att4): plays one showcase item (opens the showcase first).</summary>
+        private void PlayShowcase(string id)
+        {
+            OpenShowcase();
+            var item = _showcase?.Board().FirstOrDefault(i => i.Id == id);
+            if (item == null) { Log("Showcase test: no item " + id); return; }
+            _showcase!.Play(item);
         }
 
         // ================================================================== B5: extras

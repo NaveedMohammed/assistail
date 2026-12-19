@@ -90,7 +90,7 @@ namespace Assistail.Usage
 
         private void Refresh()
         {
-            if (_store == null) return;
+            if (_store == null || _demo) return;   // C10: the showcase's made-up numbers stay until it's done
             var s = _store.Current;
             _bowl?.SetData(s);
             if (_card?.IsVisible == true && _bowl != null) _card.ShowFor(s, _bowl.BoundsPx, _lion.MonitorWorkAreaPx, BuddyOnRight);
@@ -213,6 +213,61 @@ namespace Assistail.Usage
         }
 
         // ------------------------------------------------------------------ testing aid
+
+        // ------------------------------------------------------------------ C10: showcase (made-up numbers, nothing saved)
+
+        private bool _demo;
+        private UsageBowl? _demoBowl;
+
+        /// <summary>A snapshot with <paramref name="pct"/> of the 5-hour limit used, resetting in 2½ hours.</summary>
+        public static UsageSnapshot DemoSnapshot(double pct) => new()
+        {
+            FiveHour = new LimitWindow(pct, DateTime.Now.AddHours(2.5), DateTime.Now),
+            SevenDay = new LimitWindow(Math.Min(pct, 41), DateTime.Now.AddDays(3).Date.AddHours(9), DateTime.Now),
+        };
+
+        /// <summary>The bowl to demo with: the real one if the pack is on, otherwise a temporary one.</summary>
+        private UsageBowl DemoBowl()
+        {
+            if (_bowl != null) return _bowl;
+            if (_demoBowl == null) { _demoBowl = new UsageBowl(_lion); _demoBowl.SetEnabled(true); }
+            return _demoBowl;
+        }
+
+        /// <summary>Shows the bowl at <paramref name="pct"/> used (made-up; the real numbers come back with <see cref="DemoEnd"/>).</summary>
+        public void DemoShow(double pct)
+        {
+            _demo = true;
+            DemoBowl().SetData(DemoSnapshot(pct));
+        }
+
+        public void DemoCard(double pct)
+        {
+            DemoShow(pct);
+            var b = DemoBowl();
+            _card ??= new UsageCard();
+            _card.ShowFor(DemoSnapshot(pct), b.BoundsPx, _lion.MonitorWorkAreaPx, _lion.Spot.CenterPx > b.BoundsPx.Left + b.BoundsPx.Width / 2.0);
+        }
+
+        public void DemoHideCard() => _card?.Hide();
+
+        public void DemoRefill()
+        {
+            DemoShow(2);
+            DemoBowl().Refill();
+            if (!_lion.IsAway) _lion.ShowExtra("happy", null, 0, "showcase");
+        }
+
+        /// <summary>Back to the real bowl (or none, if the pack isn't on).</summary>
+        public void DemoEnd()
+        {
+            if (!_demo) return;
+            _demo = false;
+            _card?.Hide();
+            _demoBowl?.Dispose();
+            _demoBowl = null;
+            Refresh();
+        }
 
         /// <summary>ASSISTAIL_TRICK=usage (open the window) or usage-card (show the hover card).</summary>
         public void Test(string what)

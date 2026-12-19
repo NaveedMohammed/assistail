@@ -32,7 +32,8 @@ A bright-eyed, bushy-tailed coding partner that lives on your Windows taskbar an
 - 🍅 **Extras** (optional packs): a Pomodoro focus timer (he keeps quiet while you focus and naps during breaks), stretch, water and eye-break reminders, and an end-of-day nudge with what you got done. Reminders count only active time, wait while you're in full screen or do-not-disturb, and can be snoozed. Packs are plain JSON (no code), installed from the built-in store (*Extras → Get more extras…*), which is a signed catalog on GitHub: [assistail-extras](https://github.com/NaveedMohammed/assistail-extras).
 - 🥣 **Claude Code usage** (optional pack): a food bowl beside your buddy empties as you use your Claude Code 5-hour limit, with colours and icons (✓ ▲ !). Hover it for both limits and when they reset; click it for the Usage window: whether to start a new session, 30 days of tokens, every session with its context and tokens (resume it in one click), suggestions from your own use, and tips for features you haven't tried. Your buddy speaks up only near the limit. It reads Claude Code's status line (your own status line keeps working) and the session files on your PC.
 - 🐱 **More buddies**: swap the lion for another buddy from *Buddy → Get more buddies…*. The first is a calico kitten with a plaid cloth tied on his paw: he tries to pull it off (sometimes he manages, then you can chase him with it and put it back on), and he licks your pointer when you hold it near his face. Buddies are signed packs from the same catalog, installed only from it.
-- ⌨️ **Shortcuts**: `Ctrl+Alt+Space` to chat, `Ctrl+Alt+T` for the next trick, plus the clipboard and snip shortcuts. All can be changed in Settings.
+- ✨ **Showcase**: show someone everything he can do. A board of buttons (tricks, play, Claude alerts, reminders, the usage bowl, buddies) plays each feature on demand, or *Play the tour* runs the highlights with a caption each (about two minutes). It's all pretend: nothing is sent or saved, and he's back exactly as he was when you close it. Right-click → *Showcase…*, Settings → *Show me everything*, or `Ctrl+Shift+Alt+D`.
+- ⌨️ **Shortcuts**: `Ctrl+Alt+Space` to chat, `Ctrl+Alt+T` for the next trick, plus the clipboard, snip and showcase shortcuts. All can be changed in Settings.
 - ⚙️ **Settings window** with everything in one place, and **automatic updates** (a daily check on GitHub, always asks first, can be turned off).
 - 🔋 **Light on battery**: about 1% of one CPU core when active, less when idle, and zero while the PC is locked or the screen is off.
 
@@ -67,6 +68,7 @@ The full user guide (`Assistail Guide.html`) is included in the zip and opens fr
 | Ask about a file | Drop it on the buddy (or on the chat), or 📎 in the chat |
 | Ask about the clipboard / a screen area | `Ctrl+Shift+Alt+V` / `Ctrl+Shift+Alt+S` |
 | Claude Code alerts | Right-click → *Claude Code alerts* → *Set up…* |
+| Show off everything | Right-click → *Showcase…*, or `Ctrl+Shift+Alt+D` |
 | All settings | Right-click → *Settings…* |
 
 ## Privacy

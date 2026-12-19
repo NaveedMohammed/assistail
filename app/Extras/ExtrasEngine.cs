@@ -222,6 +222,7 @@ namespace Assistail.Extras
                     }
                     else if (AtIsDue(p, r, now) && now >= run.SnoozedUntil && active) run.Pending = true;
 
+                    if (_lion.Presenting) continue;   // C10: real reminders wait until the showcase closes
                     if (run.FollowUpAt is { } at && now >= at && now >= run.SnoozedUntil && !run.Pending && !IsQuiet(r) && CanInterrupt())
                     {
                         run.FollowUpAt = null;
@@ -601,6 +602,34 @@ namespace Assistail.Extras
         public string? WaitingStepName => _routine is { Waiting: true } r ? r.Pack.Routine!.Steps[r.Step].Name : null;
 
         private void UpdateStatus() => _tray.SetStatus(RoutineStatus);
+
+        /// <summary>
+        /// C10: shows a made-up message at an attention level (1–5) without a pack: nothing is counted, snoozed or
+        /// followed up. The paw (4–5) shows even over a full-screen app here, as it's a demo the user asked for.
+        /// </summary>
+        public void Demo(int level, string text, string? trick, string tag, string? hint = null)
+        {
+            if (level >= 4 && _paw.Available && _lion.CanShowMessages)
+            {
+                var work = _lion.MonitorWorkAreaPx;
+                var screen = System.Windows.Forms.Screen.FromRectangle(work).Bounds;
+                _paw.Stop(raise: false);
+                bool shown = level >= 5 ? _paw.ShowBoop(text, hint, tag, screen, work) : _paw.ShowSign(text, hint, tag, screen, work);
+                if (shown)
+                {
+                    _lion.DismissBubble();
+                    if (level == 4) _lion.ShowExtra("wave", null, 0, tag);
+                    return;
+                }
+            }
+            _lion.ShowExtra(trick, text, level >= 3 ? 20 : 10, tag, hint, Math.Clamp(level, 1, 3));
+        }
+
+        /// <summary>C10: takes a demo paw away (only if it's showing <paramref name="tag"/>'s message).</summary>
+        public void StopDemo(string tag)
+        {
+            if (_paw.Busy && _paw.Tag == tag) _paw.Stop(raise: false);
+        }
 
         /// <summary>Testing aid (ASSISTAIL_TRICK=extra:stretch): fires a pack's first reminder now, or starts its routine.</summary>
         private bool _testing;

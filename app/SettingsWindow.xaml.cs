@@ -21,6 +21,8 @@ namespace Assistail
         public Func<Window, bool> RemoveHooks = _ => false;
         /// <summary>Checks for an update now and returns a one-line status ("You're up to date").</summary>
         public Func<Task<string>> CheckForUpdates = () => Task.FromResult("");
+        /// <summary>C10: opens the showcase.</summary>
+        public Action OpenShowcase = () => { };
     }
 
     /// <summary>C5: one window for every setting. The tray menu keeps the quick toggles.</summary>
@@ -59,6 +61,7 @@ namespace Assistail
             AddShortcut(HotkeyService.TrickId, "Next trick", "Each press does the next trick", settings.TrickHotkey, Settings.TrickHotkeyDefaults);
             AddShortcut(HotkeyService.ClipboardId, "Ask about the clipboard", "Opens the chat with what you copied", settings.ClipboardHotkey, Settings.ClipboardHotkeyDefaults);
             AddShortcut(HotkeyService.SnipId, "Ask about a screen area", "Snip part of the screen, then ask", settings.SnipHotkey, Settings.SnipHotkeyDefaults);
+            AddShortcut(HotkeyService.ShowcaseId, "Showcase", "Opens or closes the showcase", settings.ShowcaseHotkey, Settings.ShowcaseHotkeyDefaults);
 
             AlertsBox.IsChecked = settings.ClaudeAlerts;
             RefreshHooks();
@@ -228,6 +231,9 @@ namespace Assistail
         }
 
         private void Cancel_Click(object sender, RoutedEventArgs e) => Close();
+
+        /// <summary>C10: the showcase opens on top; this window stays as it is (nothing is saved).</summary>
+        private void Showcase_Click(object sender, RoutedEventArgs e) => _host.OpenShowcase();
 
         private void ShowStatus(string message)
         {

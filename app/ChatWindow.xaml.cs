@@ -466,6 +466,12 @@ namespace Assistail
         /// <summary>Testing aid (ASSISTAIL_TRICK=chat:…): types a message and sends it.</summary>
         public void SubmitForTest(string text) { Input.Text = text; Send(); }
 
+        /// <summary>C10: types an example question without sending it.</summary>
+        public void PrefillForDemo(string text) { Input.Text = text; Input.CaretIndex = text.Length; }
+
+        /// <summary>C10: clears the example question again, if it's still there untouched.</summary>
+        public void ClearDemoText(string text) { if (Input.Text == text) Input.Text = ""; }
+
         private void ShowStatus(string text) { StatusText.Text = text; StatusText.Visibility = Visibility.Visible; }
         private void HideStatus() { StatusText.Visibility = Visibility.Collapsed; StatusText.Text = "Thinking…"; }
 

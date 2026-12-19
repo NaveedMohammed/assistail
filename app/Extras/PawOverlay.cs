@@ -54,6 +54,8 @@ namespace Assistail.Extras
 
         public bool Available => _anims.Count > 0;
         public bool Busy => _phase != Phase.None;
+        /// <summary>The tag of the message on show (only meaningful while <see cref="Busy"/>).</summary>
+        public string Tag => _tag;
 
         /// <summary>The paw was clicked (left: done, right: snooze); passes the message tag.</summary>
         public event Action<string>? Clicked, RightClicked;
