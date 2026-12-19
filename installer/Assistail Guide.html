@@ -375,6 +375,33 @@
       Turn it off in <em>Manage extras…</em> to see only the built-in tips. <em>Hide</em> removes a tip for good.</li>
 </ul>
 
+<h3 id="weather">The weather pack 🌦</h3>
+<p>Install <strong>Weather</strong> from <em>Extras → Get more extras…</em> and your buddy feels the weather where you are. The first time,
+   Assistail explains what it sends and asks for your town: it guesses one from your clock's time zone (<em>Yes, I'm near …</em>), or
+   search for yours. Nothing is sent until you agree.</p>
+<table>
+  <tr><th>Weather</th><th>What you see</th></tr>
+  <tr><td>Sunny, warm</td><td>A sun beside him; he basks with his eyes closed.</td></tr>
+  <tr><td>Cold (below 5 °C) or snow</td><td>He wraps up in a pink blanket. In snow, flakes fall around him and a little drift builds up.</td></tr>
+  <tr><td>Rain or thunder</td><td>A rain cloud. Now and then (about once an hour, and when you come back to the PC) he pops an umbrella
+      in a patch of rain for a few seconds, then shakes off the drops. Thunder adds a soft flash.</td></tr>
+  <tr><td>Fog</td><td>A low mist at his paws; now and then he squints into it.</td></tr>
+  <tr><td>Cloudy, partly cloudy, night</td><td>Just the icon: clouds, sun and cloud, or the moon.</td></tr>
+  <tr><td>Just after rain</td><td>A rainbow, and a happy hop.</td></tr>
+</table>
+<ul>
+  <li><strong>Hover</strong> the icon: the temperature, what it feels like, and the next five hours. <strong>Click</strong> it: he says the forecast.</li>
+  <li><strong>Tips</strong> (once a day each): a walk on a nice day after an hour at the PC, rain on the way while it's still dry
+      (“dry until 15:00”), an umbrella for the way home, strong sun, a very hot day. With <em>Morning forecast</em> on, he gives a
+      one-line forecast the first time you unlock the PC in the morning.</li>
+  <li><strong>Settings</strong> (<em>Manage extras…</em>): °C or °F (or like Windows), the temperature for the blanket, which poses stay
+      (<em>Sun and blanket stay</em>, <em>All of them stay</em>, or <em>Icon only</em>), tips and the morning forecast on or off.</li>
+  <li>The menu's <em>Weather</em> item shows the current weather, <em>Change place…</em> and <em>Update now</em>.</li>
+  <li>The weather is fetched every 30 minutes (not while the PC is locked) and cached, so after a restart he knows it at once.
+      Removing the pack forgets your town and deletes the cache. Weather data by
+      <a href="https://open-meteo.com/">Open-Meteo.com</a> (CC BY 4.0), place names by GeoNames.</li>
+</ul>
+
 <!-- ================================================================== -->
 <h2 id="rightclick">8. Right-click menu: “Open Claude Code here”</h2>
 <p>In File Explorer, right-click any of these and choose <strong>Open Claude Code here</strong>:</p>
@@ -408,6 +435,7 @@
   <tr><td>Chat model</td><td><em>Default</em> (Claude Code's default), <em>Haiku</em> (fastest), <em>Sonnet</em>, or <em>Opus</em> (smartest). Only affects quick chat.</td></tr>
   <tr><td>Claude Code alerts ▸</td><td><em>Show alerts</em> on/off, <em>Set up…</em> (adds the hooks), <em>Remove from Claude Code</em>. See <a href="#alerts">section 6</a>.</td></tr>
   <tr><td>Claude usage…</td><td>The Usage window (only with the usage pack). See <a href="#usage">the usage pack</a>.</td></tr>
+  <tr><td>Weather ▸</td><td>The weather now, <em>Change place…</em>, <em>Update now</em> (only with the weather pack). See <a href="#weather">the weather pack</a>.</td></tr>
   <tr><td>Extras ▸</td><td>Start/pause/stop the Pomodoro timer, turn packs on or off, <em>Manage extras…</em>, <em>Install pack from file…</em>. See <a href="#extras">section 7</a>.</td></tr>
   <tr><td>✨ Showcase…</td><td>Show someone everything Leo can do, see <a href="#showcase">the showcase</a> below.</td></tr>
   <tr><td>Start with Windows</td><td>Tick to launch Assistail automatically when you sign in.</td></tr>
@@ -436,14 +464,14 @@
 <p>When someone asks “what does it do?”, open the <strong>showcase</strong>: right-click → <strong>✨ Showcase…</strong>, Settings →
    <strong>Show me everything</strong>, or <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Alt</kbd>+<kbd>D</kbd> (press it again to close).</p>
 <ul>
-  <li><strong>The board:</strong> tabs (Tricks, Play, Claude, Reminders, Usage, Buddies) of buttons. Each plays that feature at once, with a
+  <li><strong>The board:</strong> tabs (Tricks, Play, Claude, Reminders, Usage, Weather, Buddies) of buttons. Each plays that feature at once, with a
       line explaining it.</li>
   <li><strong>Play the tour:</strong> the highlights in a good order, about two minutes, with a caption for each step. Use
       <em>Back</em>/<em>Next</em> (or the arrow keys), <em>Pause</em> (Space) or <em>Stop tour</em>.</li>
-  <li><strong>It's all pretend:</strong> alerts, reminders and usage use made-up examples; the chat gets an example question typed but
+  <li><strong>It's all pretend:</strong> alerts, reminders, usage and weather use made-up examples; the chat gets an example question typed but
       nothing is sent; no reminders are counted or snoozed and no settings change. Real reminders wait until you close it. Closing the
       showcase puts Leo back exactly as he was (same buddy, same spot).</li>
-  <li>Features from packs you haven't installed (the usage bowl, reminders) still play in the showcase. Other buddies are shown only if
+  <li>Features from packs you haven't installed (the usage bowl, reminders, the weather) still play in the showcase. Other buddies are shown only if
       you have them.</li>
 </ul>
 
@@ -509,7 +537,7 @@
    Like any Claude Code session, the conversation history is saved by Claude Code under
    <code>%USERPROFILE%\.claude\projects</code>.</p>
 <h3>Network</h3>
-<p>Apart from chat (through Claude Code), Assistail goes online for two things, and neither request carries any personal information:</p>
+<p>Apart from chat (through Claude Code), Assistail goes online only for these. None carries personal information (the weather sends only the rounded position of the town you picked):</p>
 <ul>
   <li><strong>App updates:</strong> once a day it asks <code>api.github.com</code> for the latest release of this project (and downloads it if you
       choose to install). Turn it off in <em>Settings → Updates</em>.</li>
@@ -520,6 +548,9 @@
       and checked against the signed list before anything in it is opened.</li>
   <li><strong>Usage tips:</strong> only with the usage pack and its changelog tips on, at most once a week when you open the Usage window:
       Claude Code's public changelog from <code>raw.githubusercontent.com</code>. Picking the tips goes through your Claude Code like a chat.</li>
+  <li><strong>Weather:</strong> only with the weather pack and after you agree: the position of the town you picked, rounded to about 10 km,
+      goes to <code>api.open-meteo.com</code> every 30 minutes (not while the PC is locked); searching for a town sends what you type to
+      <code>geocoding-api.open-meteo.com</code>. No account, no ID.</li>
 </ul>
 
 <h3>What gets installed</h3>

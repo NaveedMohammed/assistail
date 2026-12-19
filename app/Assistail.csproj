@@ -24,5 +24,6 @@
     <Resource Include="..\assets\assistail.ico" Link="assistail.ico" />
     <InternalsVisibleTo Include="Assistail.Tests" />
     <Resource Include="..\assets\lion\**\*" LinkBase="lion" />
+    <Resource Include="..\assets\weather\*.png" LinkBase="weather" />
   </ItemGroup>
 </Project>

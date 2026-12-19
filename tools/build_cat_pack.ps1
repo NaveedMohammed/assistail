@@ -3,7 +3,7 @@
 # manifests into buddy.json with the buddy's metadata, adds the paw-reminder frames if rendered, and zips it.
 #   -Out     output folder (default release\buddies)  ->  <Out>\cat\ (unpacked) and <Out>\cat-<version>.zip
 #   -Dither  0..1 palette dithering (default 0.5, like the lion)
-param([string]$Out, [double]$Dither = 0.5, [string]$Version = '1.0.0')
+param([string]$Out, [double]$Dither = 0.5, [string]$Version = '1.1.0')
 $ErrorActionPreference = 'Stop'
 $root  = Split-Path $PSScriptRoot -Parent
 $src   = Join-Path $root 'design\cat-anim'
@@ -14,13 +14,15 @@ $dotnet = Join-Path $env:LOCALAPPDATA 'Microsoft\dotnet-sdk\dotnet.exe'
 if (-not (Test-Path $dotnet)) { $dotnet = 'dotnet' }
 $env:DOTNET_CLI_TELEMETRY_OPTOUT = '1'; $env:DOTNET_NOLOGO = '1'
 
-# Every state the cat has (from animate_cat.py) except the design-only ones
+# Every state the cat has (from animate_cat.py), plus the B7 weather poses (animate_weather.py, buddy=cat)
 $states = @()
-$inTable = $false
-foreach ($line in Get-Content (Join-Path $PSScriptRoot 'animate_cat.py')) {
-    if ($line -match '^STATES = \{') { $inTable = $true; continue }
-    if ($inTable -and $line -match '^\}') { break }
-    if ($inTable) { foreach ($m in [regex]::Matches($line, '"(\w+)":\s*\(')) { $states += $m.Groups[1].Value } }
+foreach ($script in 'animate_cat.py', 'animate_weather.py') {
+    $inTable = $false
+    foreach ($line in Get-Content (Join-Path $PSScriptRoot $script)) {
+        if ($line -match '^STATES = \{') { $inTable = $true; continue }
+        if ($inTable -and $line -match '^\}') { break }
+        if ($inTable) { foreach ($m in [regex]::Matches($line, '"(\w+)":\s*\(')) { $states += $m.Groups[1].Value } }
+    }
 }
 
 if (Test-Path $stage) { Remove-Item $stage -Recurse -Force }
@@ -28,7 +30,7 @@ New-Item -ItemType Directory -Force -Path $stage | Out-Null
 $anims = [ordered]@{}
 foreach ($s in $states) {
     $json = Join-Path $src "$s.json"
-    if (-not (Test-Path $json)) { throw "Missing animation '$s' (render it with tools\render_cat_anims.ps1)" }
+    if (-not (Test-Path $json)) { throw "Missing animation '$s' (render it with tools\render_cat_anims.ps1, or tools\animate_weather.py for the weather poses)" }
     Copy-Item (Join-Path $src $s) (Join-Path $stage $s) -Recurse
     $anims[$s] = Get-Content $json -Raw | ConvertFrom-Json
 }
@@ -79,7 +81,8 @@ $buddy = [ordered]@{
     features    = @('cloth', 'lick')
     anims       = $anims
 }
-$buddy | ConvertTo-Json -Depth 6 -Compress | Set-Content (Join-Path $dest 'buddy.json') -Encoding utf8
+# -Depth 8: the umbrella's per-frame canopy outline is nested 3 deep inside anims
+$buddy | ConvertTo-Json -Depth 8 -Compress | Set-Content (Join-Path $dest 'buddy.json') -Encoding utf8
 Remove-Item (Join-Path $dest '*.json') -Exclude 'buddy.json', 'paw.json' -ErrorAction SilentlyContinue
 
 $zip = Join-Path $Out "cat-$Version.zip"

@@ -91,6 +91,92 @@ namespace Assistail
         public bool Presenting { get; set; }
         /// <summary>B5: what he does instead of sitting idle (e.g. "sleep" during a break), or null.</summary>
         public string? RestPose { get; set; }
+        /// <summary>
+        /// B7: the weather pose he rests in instead of sitting idle ("blanket", "bask", or any looping state with an
+        /// optional "&lt;pose&gt;_in" way in, played backwards as the way out), or null. Pack reminders' <see cref="RestPose"/> wins.
+        /// </summary>
+        public string? WeatherPose
+        {
+            get => _weatherPose;
+            set
+            {
+                if (value == _weatherPose) return;
+                string? old = _weatherPose;
+                _weatherPose = value;
+                // Leaving the pose he's sitting in: out of it (the way in, backwards), then straight into the new one (or idle).
+                if (old != null && _state == old && _mode == Mode.Sitting && !_dragging)
+                    Play(_player.Has(old + "_in") ? old + "_in" : "idle", IntoWeatherPose, reverse: _player.Has(old + "_in"));
+                else if (value != null && _state == "idle" && _mode == Mode.Sitting && !_dragging && !_awayFromSpot)
+                    IntoWeatherPose();
+            }
+        }
+
+        /// <summary>Into the weather pose now if he's free for it, else just idle (StepIdleLife tries again later).</summary>
+        private void IntoWeatherPose()
+        {
+            string? wp = _weatherPose;
+            if (wp == null || !_player.Has(wp) || _clothOff || RestPose != null || _bubble is { IsVisible: true }) { Play("idle"); return; }
+            if (_player.Has(wp + "_in")) Play(wp + "_in", () => Play(wp)); else Play(wp);
+        }
+        private string? _weatherPose;
+        private string? _momentPose;
+        private DispatcherTimer? _momentTimer;
+
+        /// <summary>B7: a weather moment: into <paramref name="pose"/>, hold it for <paramref name="seconds"/>, back out, then
+        /// <paramref name="after"/> (e.g. a shake). Only while he's sitting free; false if he couldn't.</summary>
+        public bool WeatherMoment(string pose, double seconds, Action? after = null)
+        {
+            if (!CanReact || !_player.Has(pose) || _clothOff || _bubble is { IsVisible: true }) return false;
+            if (_state is not ("idle" or "sleep") && _state != _weatherPose) return false;
+            EndMoment();
+            _momentPose = pose;
+            if (_player.Has(pose + "_in")) Play(pose + "_in", () => Play(pose)); else Play(pose);
+            _momentTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(seconds) };
+            _momentTimer.Tick += (_, _) =>
+            {
+                EndMoment();
+                if (_state != pose || _mode != Mode.Sitting) return;
+                if (_player.Has(pose + "_in")) Play(pose + "_in", () => { if (after != null) after(); else Play("idle"); }, reverse: true);
+                else if (after != null) after(); else Play("idle");
+            };
+            _momentTimer.Start();
+            return true;
+        }
+
+        /// <summary>B7: a weather moment is playing (its pose, or on the way in).</summary>
+        public bool InMoment => _momentPose != null && (_state == _momentPose || _state == _momentPose + "_in");
+
+        private void EndMoment()
+        {
+            _momentTimer?.Stop();
+            _momentTimer = null;
+            _momentPose = null;
+        }
+
+        /// <summary>B7: plays an animation by name (used after a weather moment: e.g. "shake_head" then idle).</summary>
+        public void PlayThenIdle(string state) { if (CanReact) Play(state, () => Play("idle")); }
+
+        /// <summary>B7: the frame on screen now: the animation, its frame, and where its image is (physical px).</summary>
+        public readonly record struct FrameSpot(bool Visible, string State, int Frame, double X, double Y, double Size, bool Flip, double Scale);
+
+        public FrameSpot CurrentFrame
+        {
+            get
+            {
+                if (_px <= 0 || !_surface.Visible || _mode == Mode.Away) return default;
+                var idle = _player["idle"];
+                var anim = _player[_state];
+                int n = _px;
+                double anchorX = idle.CenterX * n, anchorY = idle.BaselineY * n;
+                double sx = _centerPx - anchorX, sy = _ground.Y + 4 * _ground.Scale - anchorY;
+                double dx = (idle.CenterX - anim.CenterX) * n, dy = (idle.BaselineY - anim.BaselineY) * n - _dragLiftPx;
+                return new FrameSpot(true, _state, Math.Clamp(_frame, 0, anim.Frames - 1), sx + dx, sy + dy, _player.DecodeWidth, _flip, _ground.Scale);
+            }
+        }
+
+        /// <summary>B7: an animation's manifest (e.g. the umbrella's canopy outline), or null if this buddy hasn't got it.</summary>
+        public LionAnim? AnimOf(string state) => _player.Has(state) ? _player[state] : null;
+
         /// <summary>B5: self-talk topics an enabled pack already covers ("water", "stretch", "break"): those lines are skipped.</summary>
         public System.Collections.Generic.HashSet<string> SuppressedTopics { get; } = new();
 
@@ -489,6 +575,16 @@ namespace Assistail
                 else if (!state.EndsWith("_bare") && state != "retie") EndClothGame("Play " + state);   // anything else: the cloth is back on
             }
             if (!_player.Has(state)) state = "idle";
+            // B7: out of a weather pose before anything else (the way in, backwards), unless he's being dragged or moving.
+            string? pose = _state == _weatherPose || _state == _momentPose ? _state : null;
+            if (pose != null && state != pose && state != pose + "_in" && _mode == Mode.Sitting && !_dragging && _player.Has(pose + "_in"))
+            {
+                if (_momentPose == pose) EndMoment();
+                var (next, then, rev) = (state, onDone, reverse);
+                _state = pose + "_in"; _onDone = () => Play(next, then, rev); _reverse = true; _frameStep = 1;
+                _frame = _player[_state].Frames - 1;
+                return;
+            }
             _state = state;
             _onDone = onDone;
             _reverse = reverse;
@@ -592,7 +688,7 @@ namespace Assistail
 
         /// <summary>Just sitting (or napping) with no recent interaction: animate gently at ~8 fps.</summary>
         private bool Calm => _mode == Mode.Sitting && !_dragging && _bubble is not { IsVisible: true } &&
-                             _state is "idle" or "sleep" && DateTime.Now - LastActivity > CalmAfter;
+                             (_state is "idle" or "sleep" || (_state == _weatherPose && _momentPose == null)) && DateTime.Now - LastActivity > CalmAfter;
 
         private static readonly bool NoAnim = Environment.GetEnvironmentVariable("ASSISTAIL_NOANIM") == "1";   // measurement aid
 
@@ -639,6 +735,11 @@ namespace Assistail
             if (_awayFromSpot && _visitTag == null && _bubble is not { IsVisible: true }) { WalkHome(); return; }
             if (_awayFromSpot) return;
             if (RestPose != null && _bubble is not { IsVisible: true } && _player.Has(RestPose)) { Play(RestPose); return; }
+            if (_weatherPose != null && _bubble is not { IsVisible: true } && _player.Has(_weatherPose))
+            {
+                IntoWeatherPose();
+                return;
+            }
             if (DateTime.Now - LastActivity > SleepAfter) { Play("sleep"); return; }
             if (FocusMode || Presenting || ChatOpen || _settings.QuirkFrequency == "Off" || DateTime.Now < _nextQuirk) return;
             ScheduleNextQuirk();

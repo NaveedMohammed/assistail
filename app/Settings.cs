@@ -92,6 +92,16 @@ namespace Assistail
         /// <summary>B6: tips the user hid in the Usage window.</summary>
         public System.Collections.Generic.List<string> UsageHiddenTips { get; set; } = new();
 
+        /// <summary>B7: the user accepted the weather consent screen (nothing is sent before).</summary>
+        public bool WeatherConsent { get; set; }
+        /// <summary>B7: the weather place: its name ("London, United Kingdom") and coordinates, already rounded to 0.1°.
+        /// Empty name = not chosen yet.</summary>
+        public string WeatherPlace { get; set; } = "";
+        public double WeatherLat { get; set; }
+        public double WeatherLon { get; set; }
+        /// <summary>B7: tips and moments already shown ("yyyy-MM-dd:key"), so each comes once per day or spell.</summary>
+        public System.Collections.Generic.List<string> WeatherShown { get; set; } = new();
+
         /// <summary>B5: per-pack state (enabled, setting values), keyed by pack id.</summary>
         public System.Collections.Generic.Dictionary<string, ExtraState> Extras { get; set; } = new();
 

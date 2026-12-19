@@ -17,6 +17,9 @@ namespace Assistail
         public double ShadowW { get; set; }     // shadow width, fraction of image width
         public double LiftPerUnit { get; set; }
         public double[] Lift { get; set; } = Array.Empty<double>();
+        /// <summary>B7: the umbrella's canopy top edge per frame ([x, y] fractions of the image, left to right; empty while
+        /// closed), or null. Raindrops stop on it and drips fall from its ends.</summary>
+        public double[][][]? Canopy { get; set; }
     }
 
     /// <summary>
@@ -48,6 +51,8 @@ namespace Assistail
                     ShadowW = e.GetProperty("shadow_w").GetDouble(),
                     LiftPerUnit = e.GetProperty("lift_per_unit").GetDouble(),
                     Lift = JsonSerializer.Deserialize<double[]>(e.GetProperty("lift").GetRawText()) ?? Array.Empty<double>(),
+                    Canopy = e.TryGetProperty("canopy", out var c) && c.ValueKind == JsonValueKind.Array
+                        ? JsonSerializer.Deserialize<double[][][]>(c.GetRawText()) : null,
                 };
             }
         }

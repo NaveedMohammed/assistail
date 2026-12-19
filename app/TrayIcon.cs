@@ -44,6 +44,12 @@ namespace Assistail
         /// <summary>B6: the usage pack is on (shows "Claude usage…").</summary>
         public Func<bool> UsageOn = () => false;
         public Action OpenUsage = () => { };
+        /// <summary>B7: the weather pack is on (shows the Weather submenu).</summary>
+        public Func<bool> WeatherOn = () => false;
+        public Func<string> WeatherText = () => "";
+        public Func<bool> WeatherNeedsSetup = () => false;
+        public Action WeatherSetup = () => { };
+        public Action WeatherRefresh = () => { };
         public Action Quit = () => { };
     }
 
@@ -131,6 +137,13 @@ namespace Assistail
             hooksItem.Click += (_, _) => a.InstallHooks();
 
             var usageItem = new ToolStripMenuItem("Claude usage…", null, (_, _) => a.OpenUsage());
+            var weatherMenu = new ToolStripMenuItem("Weather");
+            var weatherNow = new ToolStripMenuItem("") { Enabled = false };
+            var weatherPlace = new ToolStripMenuItem("Change place…", null, (_, _) => a.WeatherSetup());
+            var weatherUpdate = new ToolStripMenuItem("Update now", null, (_, _) => a.WeatherRefresh());
+            var weatherCredit = new ToolStripMenuItem("Weather data by Open-Meteo.com", null, (_, _) =>
+            { try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("https://open-meteo.com/") { UseShellExecute = true }); } catch { } });
+            weatherMenu.DropDownItems.AddRange(new ToolStripItem[] { weatherNow, new ToolStripSeparator(), weatherPlace, weatherUpdate, new ToolStripSeparator(), weatherCredit });
             var showcaseItem = new ToolStripMenuItem("✨ Showcase…", null, (_, _) => a.OpenShowcase())
             { ToolTipText = "Show someone everything Assistail can do. Nothing is saved or sent." };
             var extrasMenu = new ToolStripMenuItem("Extras");
@@ -143,7 +156,7 @@ namespace Assistail
             _menu.Items.AddRange(new ToolStripItem[]
             {
                 chatItem, openItem, browseItem, clipItem, snipItem, new ToolStripSeparator(),
-                tricksMenu, sayItem, usageItem, extrasMenu, showcaseItem, new ToolStripSeparator(),
+                tricksMenu, sayItem, usageItem, weatherMenu, extrasMenu, showcaseItem, new ToolStripSeparator(),
                 awayItem, renameItem, sizeMenu, buddyMenu, quirksMenu, new ToolStripSeparator(),
                 modelMenu, alertsMenu, startupItem, new ToolStripMenuItem("Settings…", null, (_, _) => a.OpenSettings()), new ToolStripSeparator(),
                 updateItem, checkItem,
@@ -184,6 +197,14 @@ namespace Assistail
                 var hooks = ClaudeHooks.State();
                 alertsOnItem.Checked = _settings.ClaudeAlerts;
                 usageItem.Visible = a.UsageOn();
+                weatherMenu.Visible = a.WeatherOn();
+                if (weatherMenu.Visible)
+                {
+                    bool setup = a.WeatherNeedsSetup();
+                    weatherNow.Text = a.WeatherText();
+                    weatherPlace.Text = setup ? "Set up the weather…" : "Change place…";
+                    weatherUpdate.Enabled = !setup;
+                }
                 alertsOnItem.Enabled = hooks != ClaudeHooks.HookState.NotInstalled;
                 hooksItem.Text = hooks switch
                 {

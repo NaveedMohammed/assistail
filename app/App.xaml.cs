@@ -144,6 +144,11 @@ namespace Assistail
                 SaySomething = AskWhatToSay,
                 UsageOn = () => _usage?.IsOn ?? false,
                 OpenUsage = () => _usage?.Open(),
+                WeatherOn = () => _weather?.IsOn ?? false,
+                WeatherText = () => _weather?.MenuText ?? "",
+                WeatherNeedsSetup = () => _weather?.NeedsSetup ?? false,
+                WeatherSetup = () => _weather?.Setup(),
+                WeatherRefresh = () => _weather?.Refresh(),
                 FillExtrasMenu = menu => { if (_extras != null) Extras.ExtrasMenu.Fill(menu, _extras, OpenExtras, () => InstallPackFromFile(null), () => _store.Updates(_extras.Packs).Count); },
                 Quit = Quit,
             });
@@ -153,6 +158,7 @@ namespace Assistail
             _extras = new Extras.ExtrasEngine(_settings, _lion, _tray, () => _chat?.IsVisible ?? false);
             _alerts.TaskFinished += () => _settings.AddToCounter("claude-tasks");
             _usage = new Usage.UsageFeature(_settings, _lion, _extras, _tray);
+            _weather = new Weather.WeatherFeature(_settings, _lion, _extras, _tray);
             _showcase = new Showcase(_settings, _lion, _extras, _usage, new ShowcaseHost
             {
                 ShowChat = () => ShowChat(_tracker?.LastExplorerFolder()),
@@ -160,7 +166,7 @@ namespace Assistail
                 SwitchBuddy = SwitchBuddy,
                 OpenExtras = tab => OpenExtras(tab),
                 HotkeyText = id => _hotkey?.TextOf(id) ?? "",
-            });
+            }) { Weather = _weather };
             System.Threading.Tasks.Task.Run(Attachments.CleanupOld);
             StartUpdateChecks();
             OfferAlertsOnce();
@@ -198,6 +204,7 @@ namespace Assistail
                     else if (trick.StartsWith("store-buddy:")) _ = TestBuddyInstallAsync(trick[12..]);
                     else if (trick.StartsWith("buddy:")) SwitchBuddy(Buddy.Find(trick[6..]));
                     else if (trick.StartsWith("usage")) _usage?.Test(trick);
+                    else if (trick.StartsWith("weather:")) _weather?.Test(trick[8..]);
                     else if (trick == "leave") _lion.Leave();
                     else if (trick == "return") _lion.Return();
                     else if (trick == "wait") { }                      // a 3 s pause in the test sequence
@@ -466,6 +473,7 @@ namespace Assistail
                 case "alerts-intro": _lion.DismissBubble(); InstallHooks(null); return true;
                 case "extras-update": _lion.DismissBubble(); OpenExtras("updates"); return true;
                 case Usage.UsageFeature.Tag: _lion.DismissBubble(); _usage?.Open(); return true;
+                case Weather.WeatherFeature.Tag: _lion.DismissBubble(); return true;
                 case Showcase.Tag: _lion.DismissBubble(); return true;     // a demo message: a click just closes it
             }
             return false;
@@ -506,6 +514,7 @@ namespace Assistail
 
         private Extras.ExtrasEngine? _extras;
         private Usage.UsageFeature? _usage;
+        private Weather.WeatherFeature? _weather;
         private Extras.ExtrasWindow? _extrasWindow;
         private readonly Extras.ExtrasStore _store = new();
 
@@ -762,6 +771,7 @@ namespace Assistail
         {
             _alerts?.Dispose();
             _usage?.Dispose();
+            _weather?.Dispose();
             _extras?.Dispose();
             _snipCts?.Cancel();
             _settingsWindow?.Close();

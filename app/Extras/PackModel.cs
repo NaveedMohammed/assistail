@@ -25,7 +25,7 @@ namespace Assistail.Extras
         /// pack only carries its name and settings. Unknown features need a newer Assistail.
         /// </summary>
         public string Feature = "";
-        public static readonly string[] Features = { "usage" };
+        public static readonly string[] Features = { "usage", "weather" };
         public List<string> Topics = new();
         public List<PackSetting> Settings = new();
         public List<Reminder> Reminders = new();

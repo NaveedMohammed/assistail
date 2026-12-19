@@ -14,7 +14,7 @@ namespace Assistail
     /// </summary>
     public static class ShowcaseCatalog
     {
-        public static readonly string[] Groups = { "Tricks", "Play", "Claude", "Reminders", "Usage", "Buddies" };
+        public static readonly string[] Groups = { "Tricks", "Play", "Claude", "Reminders", "Usage", "Weather", "Buddies" };
 
         public static readonly IReadOnlyList<DemoItem> Items = new List<DemoItem>
         {
@@ -73,14 +73,41 @@ namespace Assistail
                 "Near the limit, a paw holds up a sign so you can wrap up in time.", 10),
             new("usage_refill", "Usage", "✨", "Refill",
                 "When the 5-hour window resets, the bowl refills with sparkles and {name} hops.", 7),
+
+            // ---- weather (made-up weather)
+            new("weather_sun", "Weather", "☀", "Sunny",
+                "The weather pack shows the weather outside. On sunny days {name} basks in the sun.", 7),
+            new("weather_rain", "Weather", "☂", "Rain",
+                "When it rains, {name} pops open his umbrella for a moment. The rain falls only around him.", 11),
+            new("weather_thunder", "Weather", "⛈", "Thunder",
+                "A thunderstorm: the umbrella, rain and a flash now and then.", 11),
+            new("weather_snow", "Weather", "❄", "Snow",
+                "Snow or cold: {name} wraps up in his blanket and stays cosy while it lasts.", 10),
+            new("weather_cold", "Weather", "🧣", "Cold",
+                "Below 5° (you can change it) the blanket comes out even without snow.", 7),
+            new("weather_fog", "Weather", "🌫", "Fog",
+                "In fog a low mist drifts around {name} and he squints into it.", 8),
+            new("weather_cloudy", "Weather", "☁", "Cloudy",
+                "Clouds float beside {name}, each bobbing on its own. Partly cloudy shows the sun peeking out.", 6),
+            new("weather_partly", "Weather", "⛅", "Partly cloudy",
+                "The sun peeks out from behind a cloud.", 5),
+            new("weather_night", "Weather", "🌙", "Clear night",
+                "On a clear night a sleepy moon keeps {name} company.", 5),
+            new("weather_rainbow", "Weather", "🌈", "Rain stopped",
+                "Right after the rain stops: a rainbow, and a happy hop.", 6),
+            new("weather_card", "Weather", "🌡", "Hover card",
+                "Hover the weather icon for now, feels-like and the next five hours. Click it and {name} tells you the forecast.", 8),
+            new("weather_tip", "Weather", "🚶", "Tips",
+                "On nice days {name} suggests a walk; he also mentions high UV, heat, and rain on the way.", 8),
         };
 
         /// <summary>The tour: a good order, about two minutes. Items a buddy can't do are skipped.</summary>
         public static readonly string[] Tour =
         {
             "trick:wave", "chat", "thinking", "alert_done", "alert_needs",
-            "att2", "att3", "att4", "att5",
+            "att3", "att4", "att5",
             "usage_bowl", "usage_card", "usage_refill",
+            "weather_rain", "weather_snow", "weather_sun",
             "butterfly", "untie", "buddy:*", "leave",
         };
 
@@ -123,6 +150,8 @@ namespace Assistail
         private readonly Extras.ExtrasEngine? _extras;
         private readonly Usage.UsageFeature? _usage;
         private readonly ShowcaseHost _host;
+        /// <summary>B7: the weather feature (its demos play even when the pack isn't installed).</summary>
+        public Weather.WeatherFeature? Weather { get; set; }
         private readonly List<DispatcherTimer> _timers = new();
 
         private string _startBuddy = "lion";
@@ -156,6 +185,7 @@ namespace Assistail
             Active = false;
             StopTimers();
             _usage?.DemoEnd();
+            Weather?.DemoEnd();
             _extras?.StopDemo(Tag);
             if (_chatShown && _host.Chat() is { } chat)
             {
@@ -198,6 +228,7 @@ namespace Assistail
             "untie" => _lion.Buddy.Has("cloth"),
             "lick" => _lion.Buddy.Has("lick"),
             "usage_bowl" or "usage_card" or "usage_alert" or "usage_refill" => _usage != null,
+            _ when i.Id.StartsWith("weather_") => Weather != null,
             "att1" or "att2" or "att3" or "att4" or "att5" or "pomodoro" => _extras != null,
             _ => true,
         };
@@ -233,6 +264,8 @@ namespace Assistail
             if (!Active) Begin();
             StopTimers();
             _usage?.DemoHideCard();
+            Weather?.DemoHideCard();
+            if (!item.Id.StartsWith("weather_")) Weather?.DemoEnd();
             _extras?.StopDemo(Tag);
             if (_lion.IsAway && item.Id != "leave") _lion.Return();
             App.Log("Showcase: " + item.Id);
@@ -296,6 +329,22 @@ namespace Assistail
                     _extras?.Demo(4, "Almost out: 96% of\nyour Claude limit used.", null, Tag, $"Resets at {DateTime.Now.AddHours(2.5):t}");
                     break;
                 case "usage_refill": _usage?.DemoRefill(); break;
+
+                case "weather_sun": Weather?.DemoShow("sun"); break;
+                case "weather_rain": Weather?.DemoShow("rain"); break;
+                case "weather_thunder": Weather?.DemoShow("thunder"); break;
+                case "weather_snow": Weather?.DemoShow("snow"); break;
+                case "weather_cold": Weather?.DemoShow("cold"); break;
+                case "weather_fog": Weather?.DemoShow("fog"); break;
+                case "weather_cloudy": Weather?.DemoShow("cloudy"); break;
+                case "weather_partly": Weather?.DemoShow("partly"); break;
+                case "weather_night": Weather?.DemoShow("night"); break;
+                case "weather_rainbow": Weather?.DemoShow("rainbow"); break;
+                case "weather_card":
+                    Weather?.DemoCard("rain");
+                    After(7, () => Weather?.DemoHideCard());
+                    break;
+                case "weather_tip": Weather?.DemoTip(); break;
 
                 case "get_buddies": _host.OpenExtras("available"); break;
             }

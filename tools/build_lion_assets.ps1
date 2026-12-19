@@ -10,7 +10,9 @@ $src   = Join-Path $root 'design\anim'
 $dest  = Join-Path $root 'assets\lion'
 $stage = Join-Path $env:TEMP 'assistail-lion-stage'
 $states = 'idle','hover','thinking','talking','happy','dragged','landing','sleep','turn','stand_up','walk',
-          'shake_head','jump','stretch_yawn','tail_chase','wave','look_roar','look_up','swat','butterfly'
+          'shake_head','jump','stretch_yawn','tail_chase','wave','look_roar','look_up','swat','butterfly',
+          # B7 weather (tools\animate_weather.py): each _in played backwards is the way out
+          'bask_in','bask','blanket_in','blanket','umbrella_in','umbrella','squint_in','squint'
 $dotnet = Join-Path $env:LOCALAPPDATA 'Microsoft\dotnet-sdk\dotnet.exe'
 if (-not (Test-Path $dotnet)) { $dotnet = 'dotnet' }
 $env:DOTNET_CLI_TELEMETRY_OPTOUT = '1'; $env:DOTNET_NOLOGO = '1'
@@ -32,7 +34,8 @@ if ($Lossless) { $qargs += '--lossless' } elseif ($Dither -gt 0) { $qargs += @('
 if ($LASTEXITCODE -ne 0) { throw "FrameQuantizer failed" }
 Remove-Item $stage -Recurse -Force
 
-$manifest | ConvertTo-Json -Depth 5 -Compress | Set-Content (Join-Path $dest 'lion.json') -Encoding utf8
+# -Depth 8: the umbrella's per-frame canopy outline is nested 3 deep
+$manifest | ConvertTo-Json -Depth 8 -Compress | Set-Content (Join-Path $dest 'lion.json') -Encoding utf8
 $size = (Get-ChildItem $dest -Recurse -File | Measure-Object Length -Sum).Sum / 1MB
 Write-Host ("Lion assets: {0} states, {1:N1} MB -> {2}" -f $states.Count, $size, $dest)
 # The paw reminders (B5 levels 4/5) live in the same folder: rebuild them too (the folder was just replaced).
